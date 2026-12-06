@@ -123,7 +123,6 @@ namespace WorldServer.World.Objects.Instances.TomboftheVultureLord
                 if (lastswing == 5)
                 {
                     damageleft = true;
-                    UpdateVfxState(4);
                     VfxState = 4;
                     lastswing = 4;
 
@@ -131,13 +130,11 @@ namespace WorldServer.World.Objects.Instances.TomboftheVultureLord
                 else
                 {
                     damageright = true;
-                    UpdateVfxState(5);
                     VfxState = 5;
                     lastswing = 5;
                 }
 
             }
-            UpdateVfxState(Vfxstart);
             VfxState = Vfxstart;
         }
 
@@ -190,13 +187,11 @@ namespace WorldServer.World.Objects.Instances.TomboftheVultureLord
 
         public void FiretrapON()
         {
-            UpdateVfxState(0);
             VfxState = 0;
             on = true;
         }
         public void FiretrapOFF()
         {
-            UpdateVfxState(2);
             VfxState = 2;
             counter = 0;
             on = false;
@@ -208,8 +203,8 @@ namespace WorldServer.World.Objects.Instances.TomboftheVultureLord
 
             if (counter > 3)
             {
-                UpdateVfxState(1);
-                VfxState = 1;
+                if (VfxState != 1)
+                    VfxState = 1;
             }
             else
                 counter++;
@@ -246,8 +241,6 @@ namespace WorldServer.World.Objects.Instances.TomboftheVultureLord
     }
     class DartTrap : GameObject
     {
-        public byte Vfxstart;
-
         public DartTrap(GameObject_proto proto, byte vfxstart, int WX, int WY, int WZ)
         {
             GameObject_spawn sp = new GameObject_spawn();
@@ -261,22 +254,18 @@ namespace WorldServer.World.Objects.Instances.TomboftheVultureLord
             VfxState = vfxstart;
             Spawn = sp;
             Name = proto.Name;
-            Vfxstart = vfxstart;
         }
 
-        public void rotateR()
+        public void Rotate()
         {
-            VfxState++;
-            UpdateVfxState(VfxState);
-            if (VfxState > 8)
+            // qi_tk_darttrap01.kfm: static (0), clockwise (1-8), counterclockwise (9-16).
+            // Assign once: the property setter also broadcasts the animation to observers.
+            if (VfxState == 8)
                 VfxState = 1;
-        }
-        public void rotateL()
-        {
-            VfxState++;
-            UpdateVfxState(VfxState);
-            if (VfxState > 16)
+            else if (VfxState == 16)
                 VfxState = 9;
+            else if (VfxState > 0 && VfxState < 16)
+                VfxState++;
         }
         public void Fire()
         {
@@ -347,7 +336,7 @@ namespace WorldServer.World.Objects.Instances.TomboftheVultureLord
 
         private GameObject[] _Pendulums = new GameObject[12];
         private GameObject[] _Firetrap = new GameObject[44];
-        private GameObject[] _Darttrap = new GameObject[11];
+        private readonly DartTrap[] _Darttrap = new DartTrap[9];
 
         private EventInterface _evtInterface;
 
@@ -484,15 +473,8 @@ namespace WorldServer.World.Objects.Instances.TomboftheVultureLord
                 {
 
 
-                    ((DartTrap)_Darttrap[0]).rotateL();
-                    ((DartTrap)_Darttrap[1]).rotateR();
-                    ((DartTrap)_Darttrap[2]).rotateL();
-                    ((DartTrap)_Darttrap[3]).rotateR();
-                    ((DartTrap)_Darttrap[4]).rotateR();
-                    ((DartTrap)_Darttrap[5]).rotateR();
-                    ((DartTrap)_Darttrap[6]).rotateL();
-                    ((DartTrap)_Darttrap[7]).rotateL();
-                    ((DartTrap)_Darttrap[8]).rotateR();
+                    foreach (var trap in _Darttrap)
+                        trap.Rotate();
 
 
 
@@ -501,7 +483,7 @@ namespace WorldServer.World.Objects.Instances.TomboftheVultureLord
 
                 Thread.Sleep(500);
                 for (int i = 0; i < 8; i++)
-                    ((DartTrap)_Darttrap[i]).Fire();
+                    _Darttrap[i].Fire();
 
             }
         }
@@ -940,7 +922,8 @@ namespace WorldServer.World.Objects.Instances.TomboftheVultureLord
             Region.AddObject(dt, ZoneID, true);
 
             GameObjectService.GameObjectProtos.TryGetValue(100489, out proto);
-            dt = new DartTrap(proto, 17, 339469, 281304, 13085);
+            // HALL OF AWAKENING F_CREATE_STATIC #7573, state 1 at the southern placement.
+            dt = new DartTrap(proto, 1, 339469, 281304, 13085);
             _Darttrap[6] = dt;
             Region.AddObject(dt, ZoneID, true);
 

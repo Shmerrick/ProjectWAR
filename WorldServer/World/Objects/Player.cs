@@ -623,6 +623,14 @@ namespace WorldServer.World.Objects
             }
 
 
+            if (ClientRegionInstanceId > 1 && Zone != null && Zone.ZoneId == _Value.ZoneId)
+            {
+                ushort offsetX = (ushort)(_Value.WorldX >> 12);
+                ushort offsetY = (ushort)(_Value.WorldY >> 12);
+                if (Region.GetZone(offsetX, offsetY) == Zone.Info)
+                    Region.PlaceInCell(this, offsetX, offsetY);
+            }
+
             Client.State = (int)eClientState.WorldEnter;
 
             if (IsBot)
@@ -1932,6 +1940,7 @@ namespace WorldServer.World.Objects
             shiftX = 1;
             switch (zoneId)
             {
+                case 65: // sniff_h22m41 S_PLAYER_INITTED 94923 (Squig Boss).
                 case 152:
                 case 166:
                 case 195:
@@ -1976,6 +1985,28 @@ namespace WorldServer.World.Objects
                     shiftY = 0;
                     return false;
             }
+        }
+
+        internal void SetClientCellOffset(ushort offsetX, ushort offsetY)
+        {
+            if (_clientInstanceZoneId == 0)
+            {
+                SetOffset(offsetX, offsetY);
+                return;
+            }
+
+            // F_DUMP_STATICS names the 4096-unit client cell. Each atlas shift
+            // in S_PLAYER_INITTED is 8192 units, or two such cells.
+            var zone = Zone?.Info;
+            if (zone == null || zone.ZoneId != _clientInstanceZoneId)
+                return;
+
+            int localX = offsetX - (_clientInstanceShiftX * 2);
+            int localY = offsetY - (_clientInstanceShiftY * 2);
+            if (localX < 0 || localX >= RegionMgr.MaxCells || localY < 0 || localY >= RegionMgr.MaxCells)
+                return;
+
+            SetOffset((ushort)(zone.OffX + localX), (ushort)(zone.OffY + localY));
         }
 
         public void GetClientWorldPosition(ushort zoneId, int worldX, int worldY, out uint clientWorldX, out uint clientWorldY)
@@ -7123,6 +7154,7 @@ namespace WorldServer.World.Objects
             // PQs are cell-loaded. A first area check can precede creation of the PQ object;
             // retry attachment without requiring the player to leave and re-enter the pixel area.
             bool retryPQAttachment = pqarea > 0 && pqarea < 29 && QtsInterface.PublicQuest == null;
+            int attachmentArea = Zone.ZoneId == 160 && pqarea == 5 ? 4 : pqarea;
             PublicQuest nextPQ = null;
             if (pqAreaChanged || retryPQAttachment)
             {
@@ -7130,7 +7162,7 @@ namespace WorldServer.World.Objects
                 {
                     foreach (KeyValuePair<uint, PublicQuest> pq in Region.PublicQuests)
                     {
-                        if (pq.Value.Info.ZoneId == Zone.ZoneId && pqarea == pq.Value.Info.PQAreaId &&
+                        if (pq.Value.Info.ZoneId == Zone.ZoneId && attachmentArea == pq.Value.Info.PQAreaId &&
                             (pq.Value.Info.Type == 0 || pq.Value.Info.Type == (byte)Realm))
                         {
                             nextPQ = pq.Value;
@@ -7139,7 +7171,8 @@ namespace WorldServer.World.Objects
                     }
                 }
             }
-            bool pqTrackerChanged = pqAreaChanged || nextPQ != null;
+            bool pqTrackerChanged = (pqAreaChanged || nextPQ != null) &&
+                (nextPQ == null || nextPQ != QtsInterface.PublicQuest);
 
             Zone_Area previousArea = CurrentArea;
             Zone_Area newArea = Zone.ClientInfo.GetZoneAreaFor((ushort)X, (ushort)Y, Zone.ZoneId, (ushort)Z);
@@ -7228,9 +7261,9 @@ namespace WorldServer.World.Objects
                         if (keep.Info.ZoneId == Zone.ZoneId && keep.Info.PQuest?.PQAreaId == pqarea)
                             keep.AddPlayer(this);
                 }
-                CurrentPQArea = pqarea;
-                _currentPQZoneId = Zone.ZoneId;
             }
+            CurrentPQArea = pqarea;
+            _currentPQZoneId = Zone.ZoneId;
 
             // Chapter packets can replace a PQ tracker; always refresh the active PQ last.
             if (pqTrackerChanged || refreshClientTrackers)

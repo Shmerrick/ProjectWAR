@@ -107,7 +107,7 @@ Import the SQL files. `war_world` is shipped as a compressed archive — extract
 
 ```powershell
 # Extract war_world.sql from the 7z archive
-7z e Database\war_world.7z -o Database\
+7z e Database\war_world.7z -oDatabase\
 
 mysql -u root -p -e "CREATE DATABASE war_accounts; CREATE DATABASE war_characters; CREATE DATABASE war_world;"
 mysql -u root -p war_accounts -e "source Database/war_accounts.sql"
@@ -116,7 +116,7 @@ mysql -u root -p war_world -e "source Database/war_world.sql"
 ```
 
 After importing the base dumps, apply the current numbered SQL scripts in `Database/`
-from `00_` through `12_` in numeric order before starting the server. The earlier
+from `00_` through `13_` in numeric order before starting the server. The earlier
 series was folded into the base dumps; this newer series must still be applied.
 Each script selects its target database and is safe to rerun. For an existing
 installation, apply these updates without importing base dumps over character data.
@@ -170,11 +170,23 @@ If your DB password is different, update:
 
 1. Navigate to `bin/Release/`.
 2. Run `ServerLauncher.exe`.
-3. Click "Start All" (or individual start buttons in order: Account, Launcher, Lobby, World).
+3. Leave all four services checked and click **Start Selected**. Wait for WorldServer to log that its TCP listener is ready.
 
 ### 6. Start the game launcher
 
-Start your local Warhammer Online client.
+Account creation and login use TCP port `18000`. For a different port, set
+`LauncherServerPort` in both `bin/Release/Configs/Launcher.xml` and
+`bin/Release/Launcher/Launcher.exe.config`, then restart the launcher service and client.
+
+From the repository root, point the game launcher at the folder containing `WAR.exe` and start it:
+
+```powershell
+$env:PROJECTWAR_CLIENT_ROOT = 'C:\path\to\Warhammer Online - Age of Reckoning'
+& .\bin\Release\Launcher\Launcher.exe
+```
+
+The launcher defaults to the parent of its own folder when the variable is unset. Use a
+working copy of the game install for testing. The shipped launcher enables executable patching.
 
 ## Quick health checks
 
@@ -253,7 +265,24 @@ Get-Process | Where-Object { $_.Name -match 'AccountCacher|LauncherServer|LobbyS
 
 Current measurements, plan corrections and validation limits:
 [2026-09-24 repository audit](docs/handoffs/2026-09-24-repository-audit.md).
-Apply incremental scripts 00–13 in order before running the ability-conformance build.
+Apply incremental scripts 00–36 in order before starting the updated server. Migration 14 restores
+Arena Challenges inside Trail of Carnage. Migration 15 corrects Normal Gunbad quest objectives
+and the Path of Fury finale. Migration 16 restores the Brass Legion's upper altar objective.
+Migration 17 restores Gunbad tracker rows, boss timers and Mad Mixas kill credit.
+Migration 18 restores captured dungeon chest placements, quest reset times and Redeye Nightmare objectives.
+Migration 19 restores the Lesser bag crafting choices for Squig Crazy and Squig Nursery from INSTANCE_GUNBAD_PART1 frames 306736 and 322168.
+Migration 20 restores the equipment in those two bags for career line 15, identified in the same capture at frame 659.
+Migration 21 restores the two recorded cash amounts. Migration 22 orders the Shadowweb stages and boss tracker using `sniff_h22m41` frames 76883, 24428, 26373 and 26633.
+Migration 23 restores the Mad Mixas stage announcements. Migration 24 restores the two Brazier Fires at the Herald encounter from `INSTANCE_GUNBAD_PART1` frames 164910–164911 and 167262–167263.
+Migration 25 restores Verboom’s death announcement from `INSTANCE_GUNBAD_PART1` frame 164492. Migration 26 restores the six Gunbad boss immunities specified under “Gunbad Public Quest Adjustments” in Mythic’s 1.3.0 notes.
+Migration 27 restores three career-23 reward menus from `sniff_h22m41` frames 34982 and 35039 and `sniff_h17m28` frame 86958.
+Migration 28 restores the Squig Boss lair entrance landing from `sniff_h22m41` frames 94848, 94856 and 94923.
+Migration 29 restores six more wing landings from `INSTANCE_GUNBAD_PART1` frames 65880, 71467, 168313, 278931 and 286846 and `sniff_h22m41` frames 92071 and 93818.
+Migration 30 restores ten Bastion Stair portal landings from `bastion_stairs.txt.gz` and the named Left Wing entrance recording. Both portal IDs that lead to the same Chaos Wastes coordinates remain usable. See the [Bastion Stair checkpoint](docs/DUNGEON_DIFFICULTY.md#bastion-stair-portal-and-boss-replay).
+Migration 31 restores the four wing boss starting positions and Slaurith's model scale from `bastion_stairs.txt.gz` frames 17215, 47873, 71889 and 74956.
+Migration 32 corrects the ground marker name from frames 1542, 1887 and 2194 of the named Lord Slaurith recording. Migration 33 places the eight Rageborn guards from the Var'Ithrok recording (frames 490–494, 611/613 and 1019–1023). Migration 34 restores all nineteen Blood Flayerkin from Lord Slaurith frames 548–566. Migration 35 restores the 24 Frenzied Bloodsnouts from the named left-wing boss recording, frames 2828–2851. Restart WorldServer after applying the scripts to reload the updated placements, prototypes and quest data.
+Migration 36 restores Blood Stomp's four-second stun using client ability 5092 at abilityexport.bin offset 1501992 and component 5134 at abilitycomponentexport.bin offset 2107386. Restart WorldServer to reload the ability tables.
+
 Migration 12 adds character-owned item cooldown persistence; see the
 [persistence handoff](docs/handoffs/2026-09-24-item-cooldown-persistence.md) for verification and limits.
 The subsequent [millisecond cooldown migration](docs/handoffs/2026-09-24-cooldown-milliseconds.md)
@@ -265,6 +294,7 @@ For contributors and AI agents, please refer to the following architectural docu
 
 - **[Latest stabilization handoff](docs/handoffs/2026-09-05-stabilization.md)**: Corrects the earlier dungeon-influence diagnosis, records client evidence, and lists what remains unverified.
 - **[Validation tools](tools/validation/README.md)**: Repeatable runtime regression checks and a read-only audit of the configured Release world database and zone assets.
+- **[Normal dungeon checkpoint](docs/DUNGEON_DIFFICULTY.md#normal-gunbad-portal-replay)** covers the headless Gunbad portal routes, supporting captures and open spawn and reward data gaps.
 - **[Cross-Repo Map](docs/CROSS_REPO.md)**: Where the 1.4.8 evidence lives — the toolkit repo, the client installs, the packet corpus, and which repo answers which question. Start here for protocol/asset/game-data work.
 - **[System Guilds](docs/SYSTEM_GUILDS.md)**: Details the automated guild experience for new players.
 - **[Bot System](BOT_SYSTEM.md)**: Details the architecture, logic, and GM commands for the integrated player-like Bot System.

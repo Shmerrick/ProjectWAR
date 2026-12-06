@@ -142,6 +142,10 @@ Each gear list entry contains:
 - `primaryDye`
 - `secondaryDye`
 
+Use `GET /api/bot-editor/icons/{iconId}` to fetch the PNG for a nonzero item icon ID.
+WorldServer resolves the item's model through client `data/gamedata/objects.csv` column 3
+and `eatemplate_icons/source/icons.xml`. A missing icon or texture returns HTTP 404.
+
 ### `GET career-templates`
 
 Returns a career-template tree grouped as:

@@ -68,15 +68,15 @@ namespace WorldServer.Services.World
         [LoadingFunction(true)]
         public static void LoadInstance_Info()
         {
-            _InstanceInfo = new Dictionary<uint, Instance_Info>();
-
-            IList<Instance_Info> InstanceInfo = Database.SelectAllObjects<Instance_Info>();
-
-            foreach(Instance_Info II in InstanceInfo)
+            var byZone = Database.SelectAllObjects<Instance_Info>().ToDictionary(info => (uint)info.ZoneID);
+            foreach (var placement in Database.SelectAllObjects<Instance_Object>())
             {
-                _InstanceInfo.Add(II.ZoneID, II);
-
+                if (byZone.TryGetValue(placement.InstanceID, out var info))
+                    info.Objects.Add(placement);
+                else
+                    Log.Error("LoadInstance_Info", "Unknown map for instance object " + placement.ObjectId);
             }
+            _InstanceInfo = byZone;
             Log.Success("WorldMgr", "Loaded " + _InstanceInfo.Count + "Instance_Info");
         }
 

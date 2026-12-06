@@ -55,7 +55,7 @@ namespace WorldServer.World.Objects.Instances
         public InstanceSpawn RezInstanceSpawn()
         {
             InstanceSpawn newCreature = new InstanceSpawn(Spawn, instanceGroupSpawnId, bossId, Instance);
-            Region.AddObject(newCreature, Spawn.ZoneId);
+            Instance.Region.AddObject(newCreature, Spawn.ZoneId);
             Destroy();
             return newCreature;
         }

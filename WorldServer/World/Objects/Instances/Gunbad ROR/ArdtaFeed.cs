@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using Common;
 using WorldServer.Services.World;
@@ -154,7 +154,8 @@ namespace WorldServer.World.Objects.Instances.Gunbad
             crea.EvtInterface.RemoveEvent(CastCloudOfSquigs);
             Obj.EvtInterface.RemoveEvent(ApplyTerrorToEveryoneInRadius);
 
-            CreateExitPortal(spawnWorldX, spawnWorldY, spawnWorldZ, Obj.Heading);
+            // sniff_h22m41 F_CREATE_STATIC frame 96529, converted to zone pins.
+            CreateExitPortal(32773, 28294, 20505, 4061);
         }
 
         public bool CheckHP(Object Obj, object instigator)

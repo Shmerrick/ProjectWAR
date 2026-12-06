@@ -27,6 +27,10 @@ namespace WorldServer.World.Objects.PublicQuests
 
         private bool _started;
         private bool _ended;
+        private TrailOfCarnageFire _trailFire;
+        private List<PQuestStage> _arenaStages;
+        private PQuest_Info _arenaInfo;
+        private PQuestStage _arenaWave;
         private int _stageTimeEnd;
         public PublicQuest()
         {
@@ -44,13 +48,19 @@ namespace WorldServer.World.Objects.PublicQuests
             Name = info.Name;
             ActivePlayers = new List<uint>();
             Players = new Dictionary<uint, ContributionInfo>();
-            Stages = new List<PQuestStage>();
+            Stages = BuildStages(info);
+        }
+
+        private List<PQuestStage> BuildStages(PQuest_Info info)
+        {
+            var stages = new List<PQuestStage>();
 
             IEnumerable<PQuest_Objective> objectives = info.Objectives;
             if (info.Objectives.Any(x => x.StageId != 0))
             {
                 objectives = info.Objectives
                     .OrderBy(x => x.StageId == 0 ? ushort.MaxValue : x.StageId)
+                    .ThenBy(x => x.TrackerIndex)
                     .ThenBy(x => x.Guid);
             }
 
@@ -59,8 +69,8 @@ namespace WorldServer.World.Objects.PublicQuests
                 // Most legacy data groups objectives by display name. StageId allows consecutive
                 // phases to intentionally share that display name, as the 1.4.8 client does.
                 PQuestStage stage = obj.StageId == 0
-                    ? Stages.FirstOrDefault(x => x.StageId == 0 && x.StageName == obj.StageName)
-                    : Stages.FirstOrDefault(x => x.StageId == obj.StageId);
+                    ? stages.FirstOrDefault(x => x.StageId == 0 && x.StageName == obj.StageName)
+                    : stages.FirstOrDefault(x => x.StageId == obj.StageId);
 
                 if (stage == null)
                 {
@@ -69,12 +79,12 @@ namespace WorldServer.World.Objects.PublicQuests
                         StageId = obj.StageId,
                         StageName = obj.StageName,
                         StageTitle = string.IsNullOrEmpty(obj.StageTitle) ? obj.StageName : obj.StageTitle,
-                        Number = Stages.Count,
+                        Number = stages.Count,
                         Description = obj.Description,
                         Time = obj.Time,
                         NoTimer = obj.NoStageTimer != 0
                     };
-                    Stages.Add(stage);
+                    stages.Add(stage);
                 }
 
                 PQuestObjective objective = new PQuestObjective
@@ -86,6 +96,7 @@ namespace WorldServer.World.Objects.PublicQuests
                 };
                 stage.AddObjective(objective);
             }
+            return stages;
         }
 
         #region Packet Sending
@@ -150,8 +161,21 @@ namespace WorldServer.World.Objects.PublicQuests
         public void SendCurrentStage(Player player)
         {
             player.QtsInterface.UpdateObjects();
+            SendStage(player, Info, Stage);
+            if (_arenaWave != null)
+                SendStage(player, _arenaInfo, _arenaWave);
+        }
 
-            if (Stage == null)
+        private static bool UsesGunbadTracker(PQuest_Info info)
+        {
+            return info.ZoneId == 60 && (info.Entry == 181 || (info.Entry >= 507 && info.Entry <= 515 && info.Entry != 509));
+        }
+
+        private void SendStage(Player player, PQuest_Info info, PQuestStage stage)
+        {
+            bool trailTracker = info.ZoneId == 160 && (info.Entry == 329 || info.Entry == 501);
+            bool compactTracker = trailTracker || UsesGunbadTracker(info);
+            if (stage == null)
             {
                 //Log.Error("Public Quest Object", "No Stage!");
                 return;
@@ -159,12 +183,12 @@ namespace WorldServer.World.Objects.PublicQuests
             if (_ended)
             {
                 PacketOut Out = new PacketOut((byte)Opcodes.F_OBJECTIVE_INFO);
-                Out.WriteUInt32(Info.Entry);
+                Out.WriteUInt32(info.Entry);
                 Out.WriteByte(1);
                 Out.WriteByte(0);
                 Out.WriteByte(1);  // 1 1 condition 2 or condition
                 Out.WriteUInt16(0);
-                Out.WritePascalString(Info.Name);
+                Out.WritePascalString(info.Name);
                 Out.WriteUInt32((uint)Math.Max(0, _stageTimeEnd - TCPManager.GetTimeStamp()));
                 Out.Fill(0, 4);
                 player.SendPacket(Out);
@@ -172,31 +196,31 @@ namespace WorldServer.World.Objects.PublicQuests
             else
             {
                 PacketOut Out = new PacketOut((byte)Opcodes.F_OBJECTIVE_INFO);
-                Out.WriteUInt32(Info.Entry);
+                Out.WriteUInt32(info.Entry);
                 Out.WriteByte(0); // Type
-                Out.WriteByte(Info.Type);
+                Out.WriteByte(info.Type);
                 Out.WriteByte(1);  // 1 1 condition 2 or condition
                 Out.WriteUInt16(0);
-                Out.WritePascalString(Info.Name);
+                Out.WritePascalString(info.Name);
                 // INSTANCE_GUNBAD_PART1 F_OBJECTIVE_INFO (A Taint from Below): this
                 // field is 2 even though the realm field above is 0. It is not a realm.
                 // INSTANCE_GUNBAD_PART1 sends 2 here for every stage of every Gunbad public
                 // quest; the Thanquol's Incursion captures send 0 for all six of theirs. The
                 // two sets differ in pquest_info.PQType (1 for Gunbad, 0 for the instance), so
                 // drive it from that rather than from a literal.
-                Out.WriteByte((byte)(Info.PQType > 0 ? 2 : 0));
-                Out.WriteUInt32(GetClientObjectiveId(Stage.Objectives.First().Objective));
+                Out.WriteByte((byte)(info.PQType > 0 ? 2 : 0));
+                Out.WriteUInt32(GetClientObjectiveId(stage.Objectives.First().Objective));
 
                 // A stage that publishes no objective rows to the client - the 300s "Setup"
                 // stage that opens Thanquol's Incursion is the only captured example - sends 2
                 // here and an objective count of zero. Every stage with objectives sends 0.
-                bool publishObjectives = Stage.Objectives.First().Objective.Type != (byte)Objective_Type.QUEST_SCRIPTED_EVENT;
+                bool publishObjectives = stage.Objectives.First().Objective.Type != (byte)Objective_Type.QUEST_SCRIPTED_EVENT;
                 Out.WriteByte((byte)(publishObjectives ? 0 : 2));
-                Out.WriteByte(publishObjectives ? (byte)Stage.Objectives.Count : (byte)0);
+                Out.WriteByte(publishObjectives ? (byte)stage.Objectives.Count : (byte)0);
                 byte i = 0;
-                foreach (PQuestObjective obj in publishObjectives ? Stage.Objectives : Enumerable.Empty<PQuestObjective>())
+                foreach (PQuestObjective obj in publishObjectives ? stage.Objectives : Enumerable.Empty<PQuestObjective>())
                 {
-                    Out.WriteByte(i);
+                    Out.WriteByte(compactTracker ? (byte)0 : i);
                     Out.WriteUInt16((ushort)obj.Objective.Count);  // kill count
                     Out.WriteUInt16((ushort)obj.Count);
                     Out.WriteByte(0);
@@ -204,54 +228,59 @@ namespace WorldServer.World.Objects.PublicQuests
                     i++;
                 }
 
-                Out.WriteByte(Info.ZoneId == 60 ? (byte)0xFF :
-                    (byte)(Info.PQDifficult > 0 ? (Info.PQDifficult - 1) : 0 - 1));
+                Out.WriteByte(info.ZoneId == 60 || trailTracker ? (byte)0xFF :
+                    (byte)(info.PQDifficult > 0 ? (info.PQDifficult - 1) : 0 - 1));
                 Out.WriteByte(0);
-                Out.WritePascalString(string.IsNullOrEmpty(Stage.StageTitle) ? Stage.StageName : Stage.StageTitle);
+                Out.WritePascalString(string.IsNullOrEmpty(stage.StageTitle) ? stage.StageName : stage.StageTitle);
                 Out.WriteByte(0);
-                Out.WritePascalString(Stage.Objectives.First().Objective.Description);
+                Out.WritePascalString(stage.Objectives.First().Objective.Description);
                 // Captures carry total and remaining seconds as uint32s. An untimed first
                 // stage has zero for both, not a negative timestamp cast to ~2 billion seconds.
                 // An untimed stage sends zero for both. Stage 0 was previously forced to zero
                 // because it is normally untimed, but Thanquol's Incursion opens on a 300s
                 // Setup stage that counts down (captured 300 total / 193 remaining), so honour
-                // an explicit Stage.Time even on the first stage - and honour NoTimer, which
+                // an explicit stage.Time even on the first stage - and honour NoTimer, which
                 // is how its five numbered stages send zero without touching the 540s default
                 // that every other public quest relies on.
-                bool timed = !Stage.NoTimer && (Stage.Time > 0 || Stage.Number != 0);
-                Out.WriteUInt32(!timed ? 0u : (uint)(Stage.Time > 0 ? Stage.Time : TIME_EACH_STAGE));
+                bool timed = !stage.NoTimer && (stage.Time > 0 || stage.Number != 0);
+                Out.WriteUInt32(!timed ? 0u : (uint)(stage.Time > 0 ? stage.Time : TIME_EACH_STAGE));
                 Out.WriteUInt32(!timed ? 0u : (uint)Math.Max(0, _stageTimeEnd - TCPManager.GetTimeStamp()));
 
-                // Tail, byte-for-byte from the captures. This used to be written as
-                // uint32(0) + byte(influence) + uint32(0), which is the right length but puts
-                // the influence id two bytes early and omits the short stage label entirely:
-                //   INSTANCE_GUNBAD_PART1  00 00 | 00 | 00 00 00 41 | 00 00
-                //   emitted (before)       00 00 00 00 | 41 | 00 00 00 00
-                // Gunbad's 0x41 is chapter_infos influence 65, which pquest_info.ChapterId
-                // already carries for all five of its public quests, so the value was right
-                // and only its position and width were wrong.
-                Out.WriteUInt16(0);
-                Out.WritePascalString(Stage.StageName);
-                Out.WriteUInt32(GetInfluenceId(player));
-                Out.WriteByte(0);
-                Out.WriteByte(0);
+                // INSTANCE_GUNBAD_PART1 31747/152460: nine bytes after the timers.
+                if (compactTracker)
+                {
+                    // Redeye Nightmare's second tracker carries the literal "null" before
+                    // the influence track in both observed runs (245478 and 316069).
+                    Out.WriteUInt16(0);
+                    Out.WritePascalString(info.ZoneId == 60 && info.Entry == 181 && stage.StageId == 2 ? "null" : string.Empty);
+                    Out.WriteUInt16((ushort)GetInfluenceId(player));
+                    Out.WriteUInt32(0);
+                }
+                else
+                {
+                    Out.WriteUInt16(0);
+                    Out.WritePascalString(stage.StageName);
+                    Out.WriteUInt32(GetInfluenceId(player));
+                    Out.WriteByte(0);
+                    Out.WriteByte(0);
+                }
                 player.SendPacket(Out);
 
 
                 if (player.DebugMode)
-                    player.SendLocalizeString("PQ STAGE ID: " + Stage.Objectives.First().ObjectiveID, ChatLogFilters.CHATLOGFILTERS_ALLIANCE, GameData.Localized_text.CHAT_TAG_MONSTER_EMOTE);
+                    player.SendLocalizeString("PQ STAGE ID: " + stage.Objectives.First().ObjectiveID, ChatLogFilters.CHATLOGFILTERS_ALLIANCE, GameData.Localized_text.CHAT_TAG_MONSTER_EMOTE);
             }
 
-            SendObjectiveTrackerState(player);
+            SendObjectiveTrackerState(player, info.Entry);
         }
 
-        private void SendObjectiveTrackerState(Player player)
+        private void SendObjectiveTrackerState(Player player, uint entry)
         {
             // The 1.4.8 client expects these packets after F_OBJECTIVE_INFO before it
             // creates or refreshes the public-quest tracker. RvR objective traffic used
             // to initialize this state accidentally when a player entered a lake.
             PacketOut objectiveState = new PacketOut((byte)Opcodes.F_OBJECTIVE_STATE, 16);
-            objectiveState.WriteUInt32(Info.Entry);
+            objectiveState.WriteUInt32(entry);
             objectiveState.Fill(0xFF, 6);
             objectiveState.WriteUInt16(0);
             objectiveState.WriteByte((byte)player.Realm);
@@ -271,7 +300,7 @@ namespace WorldServer.World.Objects.PublicQuests
             player.SendPacket(bonusState);
 
             PacketOut statusUpdate = new PacketOut((byte)Opcodes.F_OBJECTIVE_UPDATE, 8);
-            statusUpdate.WriteUInt32(Info.Entry);
+            statusUpdate.WriteUInt32(entry);
             statusUpdate.WriteByte(9);
             statusUpdate.Fill(0, 3);
             player.SendPacket(statusUpdate);
@@ -407,9 +436,15 @@ namespace WorldServer.World.Objects.PublicQuests
             #endif
 
             plr.QtsInterface.PublicQuest = null;
+            if (_arenaWave != null)
+                ClearTracker(plr, _arenaInfo.Entry);
+            ClearTracker(plr, Info.Entry);
+        }
 
+        private static void ClearTracker(Player plr, uint entry)
+        {
             PacketOut Out = new PacketOut((byte)Opcodes.F_OBJECTIVE_UPDATE, 8);
-            Out.WriteUInt32(Info.Entry);
+            Out.WriteUInt32(entry);
             Out.WriteUInt32(0);
             plr.SendPacket(Out);
         }
@@ -476,15 +511,83 @@ namespace WorldServer.World.Objects.PublicQuests
 
         }
 
+        public void HandleGameObjectUse(Player player, GameObject source)
+        {
+            if (Info.Entry == 334 && source.Entry == 100536)
+            {
+                if (!source.IsBrassLegionAltar || Stage == null || Stage.Objectives.Count != 1)
+                    return;
+                var seal = Stage.Objectives[0];
+                bool upper = source.Spawn.Guid == 260341;
+                if (seal.Objective.Guid != (upper ? 1556 : 1552) || !BreakSigilStone(seal, upper))
+                    return;
+            }
+            HandleEvent(player, Objective_Type.QUEST_USE_GO, source.Entry, 1, 50, null, null, source);
+        }
+
+        // STEP OF HATRED: both seals show a goal of one. Eight completed altar channels
+        // remove the stones individually; only the last awards the displayed credit.
+        private static readonly int[] LowerSigilOrder = { 7, 0, 2, 6, 1, 3, 4, 5 };
+        private static bool BreakSigilStone(PQuestObjective seal, bool upper)
+        {
+            var stones = seal.ActiveGameObjects;
+            if (stones.Count == 0 || stones.Count > 8)
+                return false;
+            int index = 8 - stones.Count;
+            int slot = upper ? index : LowerSigilOrder[index];
+            int stoneIndex = stones.FindIndex(go => go.Entry == 100534 && (go.Spawn.GetUnk(3) >> 8) == slot);
+            if (stoneIndex < 0)
+                return false;
+            var stone = stones[stoneIndex];
+            stones.RemoveAt(stoneIndex);
+            var death = new PacketOut((byte)Opcodes.F_OBJECT_DEATH, 12);
+            death.WriteUInt16(stone.Oid);
+            death.Fill(0, 10);
+            stone.DispatchPacket(death, true);
+            stone.Destroy();
+            return stones.Count == 0;
+        }
+
         public void HandleEvent(Player player, Objective_Type type, uint entry, int count, ushort contributionGain,
             string pqGoClicked = null)
+        {
+            HandleEvent(player, type, entry, count, contributionGain, pqGoClicked, null);
+        }
+
+        public void HandleEvent(Player player, Objective_Type type, uint entry, int count, ushort contributionGain,
+            string pqGoClicked, Creature_spawn killedSpawn)
+        {
+            HandleEvent(player, type, entry, count, contributionGain, pqGoClicked, killedSpawn, null);
+        }
+
+        internal void HandleCreatureDeath(Player firstContributor, PQuestCreature creature)
+        {
+            if (firstContributor != null)
+                HandleEvent(firstContributor, Objective_Type.QUEST_KILL_MOB, creature.Spawn.Entry, 1, 0,
+                    null, creature.Spawn, null, creature);
+        }
+
+        internal void CreditContribution(Player player, ushort amount)
+        {
+            if (!Players.TryGetValue(player.CharacterId, out ContributionInfo info))
+            {
+                info = new ContributionInfo(player);
+                Players.Add(player.CharacterId, info);
+            }
+            info.BaseContribution += amount;
+            info.ActiveTimeEnd = TCPManager.GetTimeStamp() + 5;
+        }
+
+        private void HandleEvent(Player player, Objective_Type type, uint entry, int count, ushort contributionGain,
+            string pqGoClicked, Creature_spawn killedSpawn, GameObject usedObject, PQuestCreature defeated = null)
         {
             if (!_started || _ended || Stage == null)
                 return;
 
             byte objid = 0;
-            string objectID = "0";
-            foreach (PQuestObjective obj in Stage.Objectives)
+            var activeStage = _arenaWave ?? Stage;
+            uint questEntry = _arenaWave == null ? Info.Entry : _arenaInfo.Entry;
+            foreach (PQuestObjective obj in activeStage.Objectives)
             {
                 if (obj.IsDone())
                 {
@@ -503,44 +606,12 @@ namespace WorldServer.World.Objects.PublicQuests
                     case Objective_Type.QUEST_SPEAK_TO:
                     case Objective_Type.QUEST_KILL_MOB:
 
-                        uint outVal = 0;
-                        //More than one type of NPC can count to the same PQ objective kill count
-                        if (obj.Objective.Creature != null && (UInt32.TryParse(obj.Objective.ObjectId, out outVal) && Convert.ToUInt32(obj.Objective.ObjectId) == entry))
-                        {
-                            objectID = obj.Objective.ObjectId;
+                        var objective = obj.Objective;
+                        if (objective.Creature != null &&
+                            (MatchesEntry(objective.ObjectId, entry) || MatchesEntry(objective.ObjectId2, entry) ||
+                             MatchesEntry(objective.ObjectId3, entry) || MatchesEntry(objective.ObjectId4, entry) ||
+                             MatchesEntry(objective.ObjectId5, entry) || MatchesEntry(objective.ObjectId6, entry)))
                             obj.Count += count;
-                            break;
-                        }
-                        if (obj.Objective.Creature != null && (UInt32.TryParse(obj.Objective.ObjectId2, out outVal) && Convert.ToUInt32(obj.Objective.ObjectId2) == entry))
-                        {
-                            objectID = obj.Objective.ObjectId2;
-                            obj.Count += count;
-                            break;
-                        }
-                        if (obj.Objective.Creature != null && (UInt32.TryParse(obj.Objective.ObjectId3, out outVal) && Convert.ToUInt32(obj.Objective.ObjectId3) == entry))
-                        {
-                            objectID = obj.Objective.ObjectId3;
-                            obj.Count += count;
-                            break;
-                        }
-                        if (obj.Objective.Creature != null && (UInt32.TryParse(obj.Objective.ObjectId4, out outVal) && Convert.ToUInt32(obj.Objective.ObjectId4) == entry))
-                        {
-                            objectID = obj.Objective.ObjectId4;
-                            obj.Count += count;
-                            break;
-                        }
-                        if (obj.Objective.Creature != null && (UInt32.TryParse(obj.Objective.ObjectId4, out outVal) && Convert.ToUInt32(obj.Objective.ObjectId5) == entry))
-                        {
-                            objectID = obj.Objective.ObjectId4;
-                            obj.Count += count;
-                            break;
-                        }
-                        if (obj.Objective.Creature != null && (UInt32.TryParse(obj.Objective.ObjectId4, out outVal) && Convert.ToUInt32(obj.Objective.ObjectId6) == entry))
-                        {
-                            objectID = obj.Objective.ObjectId4;
-                            obj.Count += count;
-                            break;
-                        }
 
                         break;
 
@@ -555,7 +626,7 @@ namespace WorldServer.World.Objects.PublicQuests
                             // This will turn off Interactable flag on clicked GO, some more work can be  
                             // done with GO despawning and UNKs[3] unk modification
                             // Default respawn time: 60 seconds
-                            Object target = player.CbtInterface.GetCurrentTarget();
+                            Object target = usedObject ?? player?.CbtInterface.GetCurrentTarget();
                             if (target != null)
                             {
                                 GameObject go = target.GetGameObject();
@@ -588,6 +659,15 @@ namespace WorldServer.World.Objects.PublicQuests
 
                 if (obj.Count != oldCount)
                 {
+                    if (oldCount < obj.Objective.Count && obj.IsDone() && !string.IsNullOrEmpty(obj.Objective.CompletionMessage))
+                    {
+                        foreach (uint characterId in ActivePlayers)
+                        {
+                            var participant = Player.GetPlayer(characterId);
+                            if (participant != null)
+                                SendNarration(participant, obj.Objective.CompletionMessage);
+                        }
+                    }
                     if (player != null)
                     {
                         uint influenceid = GetInfluenceId(player);
@@ -599,14 +679,15 @@ namespace WorldServer.World.Objects.PublicQuests
                         else
                             player.WorldGroup.AddInfluenceCount(player, (ushort)influenceid, (ushort)(100 * player.WorldGroup.GetPlayersCloseTo(player, 300).Count));
 
-                        if (!Players.ContainsKey(player.CharacterId))
-                            Players.Add(player.CharacterId, new ContributionInfo(player));
-
-                        if (Players.ContainsKey(player.CharacterId))
+                        // The last objective can roll the chest on this call. Record all
+                        // damage shares while the objective is active and count one death.
+                        if (defeated != null)
                         {
-                            Players[player.CharacterId].BaseContribution += contributionGain;
-                            Players[player.CharacterId].ActiveTimeEnd = TCPManager.GetTimeStamp() + 5;
+                            defeated.CreditDamageContributors();
+                            defeated = null; // A creature can match more than one tracker row.
                         }
+                        else
+                            CreditContribution(player, contributionGain);
                     }
                     else
                     {
@@ -617,30 +698,129 @@ namespace WorldServer.World.Objects.PublicQuests
                         }
                     }
 
-                    foreach (uint plr in ActivePlayers)
+                    // Retail type-1 notices for Trail and Arena have zero after the row index
+                    // on every kill. F_OBJECTIVE_INFO carries the current total on attachment.
+                    bool sendsIncrement = (Info.ZoneId == 160 && Info.Entry == 329) || UsesGunbadTracker(Info);
+                    int packetCount = sendsIncrement ? 0 : obj.Count;
+                    SendProgress(questEntry, activeStage, objid, packetCount);
+                    if (Info.ZoneId == 160 && Info.Entry == 329 && obj.Objective.Guid == 2281 &&
+                        type == Objective_Type.QUEST_KILL_MOB && obj.Count > oldCount && Region != null)
                     {
-                        Player targPlayer = Player.GetPlayer(plr);
-                        if (targPlayer != null)
-                        {
-                            PacketOut Out = new PacketOut((byte)Opcodes.F_OBJECTIVE_UPDATE);
-                            Out.WriteUInt32(Info.Entry);
-                            Out.WriteByte(1);
-                            // Matches the post-name objective-list kind in F_OBJECTIVE_INFO.
-                            // Official Path of Fury F_OBJECTIVE_UPDATE #1170: 01 02, not realm 0.
-                            Out.WriteByte(2);
-                            Out.WriteUInt32(GetClientObjectiveId(Stage.Objectives.First().Objective)); //ephermal id, sent in main packet for PQ_INFO
-                            Out.WriteByte(objid); //index of objective to update
-                            Out.WriteUInt16((ushort)obj.Count); // new total
-                            targPlayer.SendPacket(Out);
-                        }
+                        if (_trailFire == null)
+                            _trailFire = new TrailOfCarnageFire();
+                        _trailFire.OnKeeperCredit(Region, killedSpawn, obj.IsDone());
                     }
                 }
                 objid++;
             }
 
-            if (Stage.IsDone())
+            if (_arenaWave != null)
             {
+                if (_arenaWave.IsDone())
+                    CompleteArenaWave();
+            }
+            else if (Stage.IsDone())
                 NextStage();
+            else if (Info.ZoneId == 160 && Info.Entry == 329 && activeStage.Objectives.Count == 2 &&
+                activeStage.Objectives[0].Objective.Guid == 2280 && activeStage.Objectives[0].IsDone() &&
+                activeStage.Objectives[1].Objective.ObjectId == "501")
+                StartArena();
+        }
+
+        private static bool MatchesEntry(string value, uint entry)
+        {
+            return entry != 0 && uint.TryParse(value, out uint parsed) && parsed == entry;
+        }
+
+        private void SendProgress(uint questEntry, PQuestStage stage, byte index, int count)
+        {
+            foreach (uint characterId in ActivePlayers)
+            {
+                var player = Player.GetPlayer(characterId);
+                if (player == null)
+                    continue;
+                var packet = new PacketOut((byte)Opcodes.F_OBJECTIVE_UPDATE);
+                packet.WriteUInt32(questEntry);
+                packet.WriteByte(1);
+                packet.WriteByte(2);
+                packet.WriteUInt32(GetClientObjectiveId(stage.Objectives[0].Objective));
+                packet.WriteByte(index);
+                packet.WriteUInt16((ushort)count);
+                player.SendPacket(packet);
+            }
+        }
+
+        private void StartArena()
+        {
+            if (!PQuestService._PQuests.TryGetValue(501, out _arenaInfo) || _arenaInfo.ZoneId != 160)
+                return;
+            _arenaStages = BuildStages(_arenaInfo);
+            if (_arenaStages.Count == 3)
+                StartArenaWave(0);
+        }
+
+        private void StartArenaWave(int index)
+        {
+            _arenaWave = _arenaStages[index];
+            _arenaWave.Reset();
+            foreach (uint characterId in ActivePlayers)
+            {
+                var player = Player.GetPlayer(characterId);
+                if (player != null)
+                    SendStage(player, _arenaInfo, _arenaWave);
+            }
+        }
+
+        private void CompleteArenaWave()
+        {
+            var rounds = Stage.Objectives[1];
+            rounds.Count++;
+            SendProgress(Info.Entry, Stage, 1, 0);
+            if (rounds.IsDone())
+                SendStageComplete(Info.Entry, Stage);
+            SendStageComplete(_arenaInfo.Entry, _arenaWave);
+            int next = _arenaWave.Number + 1;
+            if (next < _arenaStages.Count)
+            {
+                _arenaWave.Cleanup();
+                StartArenaWave(next);
+            }
+            else
+                NextStage();
+        }
+
+        private void ClearArena()
+        {
+            if (_arenaWave == null)
+                return;
+            _arenaWave.Cleanup();
+            foreach (uint characterId in ActivePlayers)
+            {
+                var player = Player.GetPlayer(characterId);
+                if (player != null)
+                    ClearTracker(player, _arenaInfo.Entry);
+            }
+            _arenaWave = null;
+            _arenaStages = null;
+            _arenaInfo = null;
+        }
+
+        private void SendStageComplete(uint entry, PQuestStage stage)
+        {
+            // bastion_stairs.txt.gz 11417, 11805, 12223 and 12226.
+            foreach (uint characterId in ActivePlayers)
+            {
+                var player = Player.GetPlayer(characterId);
+                if (player == null)
+                    continue;
+                var packet = new PacketOut((byte)Opcodes.F_OBJECTIVE_UPDATE);
+                packet.WriteUInt32(entry);
+                packet.WriteByte(3);
+                packet.WriteByte(2);
+                packet.WriteUInt32(GetClientObjectiveId(stage.Objectives[0].Objective));
+                packet.WriteByte(1);
+                packet.WriteUInt32(0);
+                player.SendPacket(packet);
             }
         }
 
@@ -675,6 +855,14 @@ namespace WorldServer.World.Objects.PublicQuests
                     return areaInfluenceId;
             }
 
+            // The shared PQ row contains the Destruction track. When the spatial
+            // overlay has no area, use the Order track from the client maps
+            // zone060/influenceids.csv:2 and zone160/influenceids.csv:2.
+            if (Info.Type == 0 && player.Realm == GameData.Realms.REALMS_REALM_ORDER)
+            {
+                if (Info.ZoneId == 60) return 64;
+                if (Info.ZoneId == 160) return 129;
+            }
             return Info.ChapterId;
         }
 
@@ -763,6 +951,12 @@ namespace WorldServer.World.Objects.PublicQuests
             }
         }
 
+        private static void SendNarration(Player player, string text)
+        {
+            // INSTANCE_GUNBAD_PART1 163023 and 164492 include the terminator in the argument length.
+            player.SendClientMessage(text + "\0", (ChatLogFilters)0x0317);
+        }
+
         public void NextStage()
         {
             ushort tokunlocked = (ushort)Stage.Objectives.First().Objective.TokCompleted;
@@ -776,6 +970,14 @@ namespace WorldServer.World.Objects.PublicQuests
                 }
             }
 
+            ClearArena();
+            // The upper ring appears at Stage IV and survives until players break it in V.
+            List<PQuestGameObject> upperStones = null;
+            if (Info.Entry == 334 && Stage.StageId == 4)
+            {
+                upperStones = Stage.Objectives[0].ActiveGameObjects;
+                Stage.Objectives[0].ActiveGameObjects = new List<PQuestGameObject>();
+            }
             Stage.Cleanup();
             int nextStageId = Stage.Number + 1;
             EvtInterface.RemoveEvent(Failed);
@@ -787,6 +989,8 @@ namespace WorldServer.World.Objects.PublicQuests
                 {
                     Stage = sStage;
                     Stage.Reset();
+                    if (upperStones != null)
+                        Stage.Objectives[0].ActiveGameObjects.AddRange(upperStones);
                     _stageTimeEnd = TCPManager.GetTimeStamp() + ((Stage.Time > 0 ? Stage.Time : TIME_EACH_STAGE));
                     byte objectiveType = sStage.Objectives.First().Objective.Type;
                     if (!Stage.NoTimer &&
@@ -801,6 +1005,9 @@ namespace WorldServer.World.Objects.PublicQuests
                         Player targPlayer = Player.GetPlayer(Plr);
                         if (targPlayer != null)
                         {
+                            string announcement = sStage.Objectives[0].Objective.AdvanceMessage;
+                            if (!string.IsNullOrEmpty(announcement))
+                                SendNarration(targPlayer, announcement);
                             SendCurrentStage(targPlayer);
                             if (Stage.Number > 1)
                                 targPlayer.AddInfluence((ushort)GetInfluenceId(targPlayer), 250);
@@ -865,16 +1072,11 @@ namespace WorldServer.World.Objects.PublicQuests
             if (_ended)
                 return;
 
-            if (IsDungeon())
-            {
-                _stageTimeEnd = TCPManager.GetTimeStamp() + TIME_DUNGEON_RESET;
-                EvtInterface.AddEvent(Reset, TIME_DUNGEON_RESET * 1000, 1);
-            }
-            else
-            {
-                _stageTimeEnd = TCPManager.GetTimeStamp() + TIME_PQ_RESET;
-                EvtInterface.AddEvent(Reset, TIME_PQ_RESET * 1000, 1);
-            }
+            int resetSeconds = Info.CompletionResetSeconds;
+            if (resetSeconds == 0)
+                resetSeconds = IsDungeon() ? TIME_DUNGEON_RESET : TIME_PQ_RESET;
+            _stageTimeEnd = TCPManager.GetTimeStamp() + resetSeconds;
+            EvtInterface.AddEvent(Reset, resetSeconds * 1000, 1);
 
             _started = false;
             _ended = true;
@@ -953,6 +1155,12 @@ namespace WorldServer.World.Objects.PublicQuests
 
         public void Reset()
         {
+            ClearArena();
+            _trailFire?.Clear();
+            if (_started)
+                Stage?.Cleanup();
+            EvtInterface.RemoveEvent(AdvanceScriptedStage);
+            EvtInterface.RemoveEvent(Reset);
             Players.Clear();
             Players = new Dictionary<uint, ContributionInfo>();
             _playerHealing = new Dictionary<ushort, Dictionary<uint, uint>>();
@@ -965,11 +1173,22 @@ namespace WorldServer.World.Objects.PublicQuests
             Start();
         }
 
+        public override void Dispose()
+        {
+            ClearArena();
+            _trailFire?.Clear();
+            if (_started)
+                Stage?.Cleanup();
+            base.Dispose();
+        }
+
         public void Failed()
         {
             if (_ended || !_started)
                 return;
 
+            ClearArena();
+            _trailFire?.Clear();
             _stageTimeEnd = TCPManager.GetTimeStamp() + TIME_PQ_RESET;
             EvtInterface.RemoveEvent(Failed);
             EvtInterface.AddEvent(Reset, TIME_PQ_RESET * 1000, 1);

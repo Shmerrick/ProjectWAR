@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using FrameWork;
 using WorldServer.World.Interfaces;
@@ -113,7 +113,8 @@ namespace WorldServer.World.Objects.Instances.Gunbad
 
             RemoveStatChange(creature);
 
-            CreateExitPortal(spawnWorldX, spawnWorldY, spawnWorldZ, Obj.Heading);
+            // sniff_h22m41 F_CREATE_STATIC frame 64842, converted to zone pins.
+            CreateExitPortal(44877, 46699, 27233, 1661);
         }
 
         public bool CheckHP(Object Obj, object instigator)

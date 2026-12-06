@@ -19,5 +19,8 @@ namespace Common
 
         [DataElement(AllowDbNull = false)]
         public byte Count { get; set; }
+
+        [DataElement(AllowDbNull = false)]
+        public byte ChoiceIndex { get; set; }
     }
 }

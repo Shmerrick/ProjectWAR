@@ -29,8 +29,19 @@ namespace Common
         [DataElement(Varchar = 255, AllowDbNull = false)]
         public string StageTitle { get; set; }
 
+        // On the first tracker row, sent to participants when advancing into this stage.
+        [DataElement(Varchar = 255, AllowDbNull = false)]
+        public string AdvanceMessage { get; set; }
+
+        [DataElement(Varchar = 255, AllowDbNull = false)]
+        public string CompletionMessage { get; set; }
+
         [DataElement(AllowDbNull = false)]
         public ushort StageId { get; set; }
+
+        // Zero-based row position in the retail tracker for explicitly ordered stages.
+        [DataElement(AllowDbNull = false)]
+        public byte TrackerIndex { get; set; }
 
         [DataElement(AllowDbNull = false)]
         public byte Type { get; set; }

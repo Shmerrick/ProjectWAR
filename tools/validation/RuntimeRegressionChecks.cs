@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Drawing;
@@ -62,6 +63,10 @@ internal static class RuntimeRegressionChecks
             CheckChannelRange();
             CheckStaleChannelCallback();
             CheckDungeonPackets();
+            CheckHitHealthPacket();
+            CheckDartTrapArt();
+            CheckFireTrapArt();
+            CheckPendulumArt();
             CheckDeferredPublicQuestStart();
             CheckOrdinaryCreatureQuestCredit();
             CheckDungeonRecoveryAndLockouts();
@@ -75,6 +80,32 @@ internal static class RuntimeRegressionChecks
             // Delete only this invocation's uniquely named fixture directory.
             Directory.Delete(root, true);
         }
+    }
+
+    private sealed class HitPacketFixture : Creature
+    {
+        public byte[] Packet;
+        public void Hit(ushort caster) { SendHit(caster); }
+        public override void DispatchPacket(PacketOut packet, bool sendToSelf, bool playerstate = false)
+        {
+            Packet = packet.ToArray();
+        }
+    }
+
+    private static void CheckHitHealthPacket()
+    {
+        PacketOut.SizeLen = 2;
+        var boss = new HitPacketFixture { MaxHealth = 130000, Health = 129206 };
+        boss.SetOid(0x2eab);
+        boss.Hit(0x2d36);
+        // Named Slaurith recording, frame 1477. The transport owns the first two bytes.
+        byte[] captured = {0x14,0x2d,0x36,0x2e,0xab,0,1,0xf8,0xb6,99,0,0,0};
+        Assert(boss.Packet.Skip(2).SequenceEqual(captured), "Slaurith hit must transmit health 129206 and 99 percent");
+        boss.MaxHealth = uint.MaxValue;
+        boss.Health = uint.MaxValue;
+        boss.Hit(0x2d36);
+        Assert(boss.Packet.Skip(7).Take(5).SequenceEqual(new byte[] {255,255,255,255,100}),
+            "The full unsigned health range must preserve hit points and percent");
     }
 
     private static void CheckGroupInstanceSelection()
@@ -930,6 +961,65 @@ internal static class RuntimeRegressionChecks
         Assert(ReadUInt32(client.LastPacket, 37) == 75150, "Third reward cost must not narrow to 16 bits");
     }
 
+    private static void CheckDartTrapArt()
+    {
+        var type = typeof(InstanceMgr).Assembly.GetType("WorldServer.World.Objects.Instances.TomboftheVultureLord.DartTrap", true);
+        var rotate = type.GetMethod("Rotate");
+        var trap = (GameObject)Activator.CreateInstance(type, new GameObject_proto { Name = "Dart Trap" }, (byte)0, 0, 0, 0);
+        var player = (Player)FormatterServices.GetUninitializedObject(typeof(Player));
+        var client = (CaptureClient)FormatterServices.GetUninitializedObject(typeof(CaptureClient));
+        client.Packets = new List<byte[]>();
+        player.Client = client;
+        trap.PlayersInRange.Add(player);
+        rotate.Invoke(trap, null);
+        Assert(client.Packets.Count == 0 && trap.VfxState == 0, "Static dart trap stays idle");
+        foreach (byte first in new byte[] { 1, 9 })
+        {
+            trap.VfxState = first;
+            for (int step = 1; step <= 16; step++)
+            {
+                client.Packets.Clear();
+                rotate.Invoke(trap, null);
+                int expected = first + step % 8;
+                Assert(trap.VfxState == expected && client.Packets.Count == 1 &&
+                    client.LastPacket[2] == (byte)WorldServer.NetWork.Opcodes.F_UPDATE_STATE && client.LastPacket[10] == expected,
+                    "Dart trap broadcasts one matching animation per rotation step");
+            }
+        }
+    }
+
+    private static void CheckFireTrapArt()
+    {
+        var type = typeof(InstanceMgr).Assembly.GetType("WorldServer.World.Objects.Instances.TomboftheVultureLord.Firetrap", true);
+        var trap = (GameObject)Activator.CreateInstance(type, new GameObject_proto { Name = "Fire Trap" }, 0, 0, 0);
+        var player = (Player)FormatterServices.GetUninitializedObject(typeof(Player));
+        var client = (CaptureClient)FormatterServices.GetUninitializedObject(typeof(CaptureClient));
+        client.Packets = new List<byte[]>();
+        player.Client = client;
+        trap.PlayersInRange.Add(player);
+        type.GetMethod("FiretrapON").Invoke(trap, null);
+        var update = type.GetMethod("Updates");
+        for (int tick = 0; tick < 12; tick++)
+            update.Invoke(trap, null);
+        type.GetMethod("FiretrapOFF").Invoke(trap, null);
+        update.Invoke(trap, null);
+        Assert(client.Packets.Count == 3 && client.Packets[0][10] == 0 && client.Packets[1][10] == 1 &&
+            client.Packets[2][10] == 2 && trap.VfxState == 2, "Fire trap sends IN, LOOP and OUT once per cycle");
+        Console.WriteLine("PASS: Tomb dart and fire trap animation transitions and outgoing states.");
+    }
+
+    private static void CheckPendulumArt()
+    {
+        var pendulum = new GameObject { Name = "Pendulum" };
+        var instance = (Instance)FormatterServices.GetUninitializedObject(typeof(Instance));
+        typeof(Instance).GetField("_Objects", BindingFlags.NonPublic | BindingFlags.Instance)
+            .SetValue(instance, new List<GameObject> { pendulum });
+        instance.state = 4;
+        instance.updatestate = 3;
+        instance.UpdatePendulums();
+        Assert(pendulum.VfxState == 4, "Pendulum retains the state used by SendMeTo for later observers");
+    }
+
     private static void CheckDungeonPackets()
     {
         var player = (Player)FormatterServices.GetUninitializedObject(typeof(Player));
@@ -968,34 +1058,38 @@ internal static class RuntimeRegressionChecks
         pqInfo.Objectives.Add(new PQuest_Objective { Guid = 2298, StageName = "Stage I", Type = 2,
             ObjectId = "36554", Objective = "Oozespawn Nurgling", Description = "test", Count = 24 });
         var pq = new PublicQuest(pqInfo);
+        var region = (RegionMgr)FormatterServices.GetUninitializedObject(typeof(RegionMgr));
+        region.ZonesInfo = new List<Zone_Info> { info };
+        var queued = new List<RegionMgr.ObjectAdd>();
+        typeof(RegionMgr).GetField("_objectsToAdd", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(region, queued);
+        zone.Region = region;
+        pq.SetZone(zone);
         pq.Stage = pq.Stages[0];
         client.Packets.Clear();
         pq.SendCurrentStage(player);
         byte[] pqPacket = client.Packets[0];
         Assert(pqPacket[8] == 0 && pqPacket[13 + pqInfo.Name.Length] == 2,
             "Dungeon PQ realm remains 0, independent post-name field is 2");
-        // Trailer, from INSTANCE_GUNBAD_PART1 F_OBJECTIVE_INFO: uint16 0, the short stage
-        // label as a pascal string, then the influence id as a uint32 and two zero bytes.
-        // The influence used to be written as a lone byte two positions earlier, with the
-        // stage label missing entirely.
-        Assert(pqPacket[pqPacket.Length - 14] == "Stage I".Length &&
-               Encoding.ASCII.GetString(pqPacket, pqPacket.Length - 13, 7) == "Stage I",
-            "PQ trailer carries the short stage label the client shows above the objectives");
-        Assert(ReadUInt32(pqPacket, pqPacket.Length - 6) == 65, "PQ trailer uses Destruction Gunbad influence, not hardcoded 72");
-        Assert(ReadUInt32(pqPacket, pqPacket.Length - 24) == 0 && ReadUInt32(pqPacket, pqPacket.Length - 20) == 0,
+        Assert(pqPacket.Skip(pqPacket.Length - 9).SequenceEqual(new byte[] {0,0,0,0,65,0,0,0,0}),
+            "Gunbad tracker trailer matches INSTANCE_GUNBAD_PART1 frame 31747");
+        Assert(ReadUInt32(pqPacket, pqPacket.Length - 17) == 0 && ReadUInt32(pqPacket, pqPacket.Length - 13) == 0,
             "Untimed first stage must not serialize a wrapped negative timestamp");
         int difficultyOffset = 13 + pqInfo.Name.Length + 7 + 7 + "Oozespawn Nurgling".Length;
         Assert(pqPacket[difficultyOffset] == 255, "Official Gunbad PQ difficulty sentinel");
         player.Realm = Realms.REALMS_REALM_ORDER;
         client.Packets.Clear();
         pq.SendCurrentStage(player);
-        Assert(ReadUInt32(client.Packets[0], pqPacket.Length - 6) == 64, "Order Gunbad PQ uses Order influence");
+        Assert(ReadUInt32(client.Packets[0], pqPacket.Length - 8) == 64, "Order Gunbad PQ uses Order influence");
 
         // Exercise a real counter update, with no DB award/contribution for a synthetic event.
         pq.Stage.Objectives[0].Objective.Type = (byte)Objective_Type.QUEST_SCRIPTED_EVENT;
         typeof(PublicQuest).GetField("_started", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(pq, true);
         pq.ActivePlayers.Add(0);
         Player.PlayersByCharId[0] = player;
+        var savedPrototypes = GameObjectService.GameObjectProtos;
+        GameObjectService.GameObjectProtos = new Dictionary<uint, GameObject_proto> {
+            {188, new GameObject_proto { Entry = 188, Name = "Reward chest" }}
+        };
         try
         {
             client.Packets.Clear();
@@ -1003,14 +1097,20 @@ internal static class RuntimeRegressionChecks
             Assert(client.Packets[0][7] == 1 && client.Packets[0][8] == 2,
                 "Dungeon progress uses objective-list kind 2, not neutral realm 0");
             Assert(pq.Stage.Objectives[0].Count == 1, "Counter advances once");
+            Assert(client.Packets[0].Skip(13).SequenceEqual(new byte[] { 0, 0, 0 }), "Gunbad kill increment uses row index and two zero bytes");
             client.Packets.Clear();
             pq.End();
+            Assert(queued.Count(q => q.Obj is GoldChest) == 1, "Completion must queue one reward chest in the quest region");
             Assert(client.Packets.Exists(bytes => bytes[2] == (byte)WorldServer.NetWork.Opcodes.F_OBJECTIVE_INFO && bytes[7] == 1),
                 "Completion must replace the active stage tracker with reset state");
             pq.HandleEvent(null, Objective_Type.QUEST_SCRIPTED_EVENT, 2298, 1, 0);
             Assert(pq.Stage.Objectives[0].Count == 1, "Completed PQ must reject late events");
         }
-        finally { Player.PlayersByCharId.Remove(0); }
+        finally
+        {
+            GameObjectService.GameObjectProtos = savedPrototypes;
+            Player.PlayersByCharId.Remove(0);
+        }
 
         Assert(typeof(GoldChest).GetMethod("SendMeTo").DeclaringType == typeof(GameObject),
             "Reward chest must reuse the single instance-aware static-object writer");
@@ -1078,6 +1178,11 @@ internal static class RuntimeRegressionChecks
         exit.WorldX = 123000;
         exit.ZoneID = 60;
         Assert(WorldMgr.GetDungeonLoginDestination(60, 2).ZoneID == 161, "Recovery cannot loop into an instance");
+        respawns[0].InZoneID = 999;
+        Assert(WorldMgr.GetDungeonLoginDestination(60, 2) == null, "A dangling capital respawn zone must allow a controlled disconnect");
+        respawns[0].InZoneID = 0;
+        ZoneService._Zone_Info.RemoveAll(z => z.ZoneId == 161);
+        Assert(WorldMgr.GetDungeonLoginDestination(60, 2) == null, "A missing capital zone must allow a controlled disconnect");
         respawns.Clear();
         Assert(WorldMgr.GetDungeonLoginDestination(60, 2) == null, "Missing capital data must not invent coordinates");
 

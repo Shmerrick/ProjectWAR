@@ -323,8 +323,6 @@ namespace Common {
 
             string GUID = Guid.NewGuid().ToString();
 
-            Log.Debug("GenerateToken", username + "," + GUID);
-
             Acct.Token = Convert.ToBase64String(Encoding.ASCII.GetBytes(GUID));
 
             Database.ExecuteNonQuery($"UPDATE `{Database.GetSchemaName()}`.accounts SET Token='{Acct.Token}' WHERE Username = '{Database.Escape(username)}'");
@@ -579,20 +577,13 @@ namespace Common {
             };
 
             Acct.CryptPassword = BCrypt.Net.BCrypt.HashPassword(Account.ConvertClientPasswordHash(normalizedUsername, password));
-            //  Database.ExecuteNonQuery($"INSERT INTO war_accounts.accounts (Username, Password, CryptPassword, Ip, GmLevel) " +
-            //    $"VALUES({username}, {password}, {Acct.CryptPassword}, {ip}, {gmLevel})");
 
             Acct.Ip = ip;
             Acct.Token = "";
             Acct.GmLevel = (sbyte)gmLevel;
             Acct.Banned = 0;
-            AccountMgr.Database.AddObject(Acct);
-            AccountMgr.Database.ForceSave();
-
-            lock (_accounts)
-                _accounts[normalizedUsername] = Acct;
-
-
+            if (!Database.InsertNewObjectNow(Acct) || LoadAccount(normalizedUsername) == null)
+                return false;
             Log.Success("CreateAccount", $"Created {Acct.Username}");
             return true;
         }

@@ -84,7 +84,7 @@ namespace WorldServer.World.Objects.PublicQuests
                     S.Level = spawn.Level;
                     S.Ward = spawn.Ward;
                     
-                    PQuestCreature newCreature = new PQuestCreature(S, this, Quest);
+                    PQuestCreature newCreature = new PQuestCreature(S, this, Quest, spawn.CrowdControlImmunityMask);
                     newCreature.PQSpawnId = spawn.pquest_spawns_ID.Replace(" ", "");
 
                     if (newCreature != null)
@@ -122,6 +122,8 @@ namespace WorldServer.World.Objects.PublicQuests
 
 
                     PQuestGameObject NewGo = new PQuestGameObject(S, this);
+                    if (Quest.Info.Entry == 334 && spawn.Entry == 100534)
+                        NewGo.Flags = S.GetUnk(3);
                     NewGo.CaptureDuration = spawn.CaptureDuration;
                     if (NewGo != null)
                     { 
@@ -170,7 +172,7 @@ namespace WorldServer.World.Objects.PublicQuests
 
             foreach (PQuestGameObject go in ActiveGameObjects)
             {
-                go.Destroy();
+                go.RemoveFromStage();
             }
 
             ActiveGameObjects = new List<PQuestGameObject>();

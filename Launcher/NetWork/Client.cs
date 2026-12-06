@@ -1,8 +1,9 @@
-﻿using MYPHandler;
+using MYPHandler;
 using NLog;
 using nsHashDictionary;
 using System;
 using System.Collections.Generic;
+using System.Configuration;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
@@ -39,12 +40,24 @@ namespace Launcher
         /// <summary>
         /// Gets or sets the local server TCP port used by the launcher.
         /// </summary>
-        public static int LocalServerPort { get; set; } = 8000;
+        public static int LocalServerPort { get; set; } = ReadLauncherServerPort();
 
         /// <summary>
         /// Gets or sets the test server TCP port used by the launcher.
         /// </summary>
-        public static int TestServerPort { get; set; } = 8000;
+        public static int TestServerPort { get; set; } = LocalServerPort;
+
+        private static int ReadLauncherServerPort()
+        {
+            string value = ConfigurationManager.AppSettings["LauncherServerPort"];
+            if (value == null)
+                return 18000;
+
+            if (!ushort.TryParse(value, out ushort port) || port == 0)
+                throw new ConfigurationErrorsException("LauncherServerPort must be between 1 and 65535.");
+
+            return port;
+        }
 
         /// <summary>
         /// Gets or sets a value indicating whether the launcher has completed the startup handshake.
@@ -133,6 +146,10 @@ namespace Launcher
         /// <returns>The WAR client root directory.</returns>
         private static DirectoryInfo GetWarDirectory()
         {
+            string configured = Environment.GetEnvironmentVariable("PROJECTWAR_CLIENT_ROOT");
+            if (!string.IsNullOrWhiteSpace(configured))
+                return new DirectoryInfo(configured);
+
             return Directory.GetParent(GetLauncherDirectory());
         }
 
@@ -695,7 +712,7 @@ namespace Launcher
             }
 
             AuthToken = packet.GetString();
-            Logger.Info($"Authentication Token Received : {AuthToken}");
+            Logger.Info("Authentication token received.");
 
             try
             {
@@ -716,7 +733,7 @@ namespace Launcher
                         StartInfo =
                         {
                             WorkingDirectory = warDirectory.FullName,
-                            FileName = "WAR.exe",
+                            FileName = GetWarFilePath(warDirectory, "WAR.exe"),
                             Arguments = " --acctname=" + Convert.ToBase64String(Encoding.ASCII.GetBytes(User)) + " --sesstoken=" +
                                         Convert.ToBase64String(Encoding.ASCII.GetBytes(AuthToken))
                         }
@@ -727,7 +744,7 @@ namespace Launcher
                 }
                 else
                 {
-                    Logger.Info($"Not launching WAR.exe (in {warDirectory})  --acctname={Convert.ToBase64String(Encoding.ASCII.GetBytes(User))} --sesstoken={Convert.ToBase64String(Encoding.ASCII.GetBytes(AuthToken))}");
+                    Logger.Info("Automatic client launch is disabled.");
                 }
             }
             catch (Exception exception)
@@ -797,15 +814,15 @@ namespace Launcher
             if (warDirectory == null || !warDirectory.Exists)
             {
                 Logger.Warn("Unable to resolve WAR client root from the launcher path.");
-                LauncherForm.Instance.UpdateConnectionStatus("Is your launcher in the Launcher folder?");
+                LauncherForm.Instance.UpdateConnectionStatus("Set PROJECTWAR_CLIENT_ROOT to the folder containing WAR.exe.");
                 return false;
             }
 
             string warExecutablePath = GetWarFilePath(warDirectory, "WAR.exe");
-            if (LauncherForm.Instance.AllowWarClientLaunch && !File.Exists(warExecutablePath))
+            if ((LauncherForm.Instance.AllowWarClientLaunch || LauncherForm.Instance.AllowServerPatch) && !File.Exists(warExecutablePath))
             {
                 Logger.Warn($"{warExecutablePath} does not exist.");
-                LauncherForm.Instance.UpdateConnectionStatus("Cannot locate WAR.exe");
+                LauncherForm.Instance.UpdateConnectionStatus("Cannot locate WAR.exe. Check PROJECTWAR_CLIENT_ROOT.");
                 return false;
             }
 

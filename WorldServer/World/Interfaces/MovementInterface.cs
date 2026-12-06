@@ -323,7 +323,7 @@ namespace WorldServer.World.Interfaces
             _unit.SetPosition(pinX, pinY, pinZ, _unit.Heading, destZone.ZoneId);
 
             
-            if (tick > _moveStartTime + _moveDuration)
+            if (deltaMs >= _moveDuration)
             {
                 if (MoveState == EMoveState.Move)
                     MoveState = EMoveState.None;

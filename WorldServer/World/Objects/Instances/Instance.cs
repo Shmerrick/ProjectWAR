@@ -143,7 +143,7 @@ namespace WorldServer.World.Objects.Instances
             Log.Info("update pendulum", " " + state);
             foreach (var p in _Objects.Where(e => e.Name == "Pendulum").ToList())
             {
-                p.UpdateVfxState((byte)state);
+                p.VfxState = (byte)state;
             }
             state++;
             if (state > 6)
@@ -209,20 +209,20 @@ namespace WorldServer.World.Objects.Instances
 
         private void CheckRespawns()
         {
-            lock (Respawns)
+            // The instance update thread owns the timer list. Deadlines use the same
+            // delay within a copy, so newly scheduled groups go at the end.
+            const int maxGroupsPerUpdate = 32;
+            long now = TCPManager.GetTimeStampMS();
+            int processed = 0;
+            try
             {
-
-                for (int i = 0; i < Respawns.Count; i++)
+                while (processed < Respawns.Count && processed < maxGroupsPerUpdate && Respawns[processed].timer <= now)
                 {
-                    if (Respawns[i].timer  < TCPManager.GetTimeStampMS())
-                    {
-                        RespawnInstanceGroup(Respawns[i].group,true);
-                        Respawns.RemoveAt(i);
-                    }
-                    else
-                        break;
+                    RespawnInstanceGroup(Respawns[processed].group, true);
+                    processed++;
                 }
             }
+            finally { Respawns.RemoveRange(0, processed); }
         }
 
         private void CheckCombatGroups()
@@ -235,21 +235,11 @@ namespace WorldServer.World.Objects.Instances
             {
                 for (int i = 0; i < GroupsinCombat.Count; i++)
                 {
-                    List<InstanceSpawn> sp = new List<InstanceSpawn>();
-                    _Spawns.TryGetValue(GroupsinCombat[i], out sp);
-                    ushort death = 0;
-                    if (sp != null)
-                        foreach (InstanceSpawn IS in sp)
-                        {
-                            if (IS.IsDead)
-                                death++;
-                        }
-                    else
-                        return;
-                    if (death == sp.Count)
+                    uint group = GroupsinCombat[i];
+                    if (_Spawns.TryGetValue(group, out var members) && members.Count > 0 && members.All(m => m.IsDead))
                     {
-                        Respawns.Add(new Respawn(TCPManager.GetTimeStampMS() + (Info.TrashRespawnTimer * 1000), GroupsinCombat[i]));
-                        GroupsinCombat.Remove(GroupsinCombat[i]);
+                        Respawns.Add(new Respawn(TCPManager.GetTimeStampMS() + Info.TrashRespawnTimer * 1000L, group));
+                        GroupsinCombat.RemoveAt(i);
                         i--;
                     }
                 }
@@ -273,6 +263,7 @@ namespace WorldServer.World.Objects.Instances
                 player.InstanceID = ZoneID + ":" + ID;
                 player.ClientRegionInstanceId = ClientRegionInstanceId;
 
+                bool alreadyInRegion = player.Region == Region;
                 if (jump != null)
                 {
                     player.Teleport(Region, jump.ZoneID, jump.WorldX, jump.WorldY, jump.WorldZ, jump.WorldO);
@@ -282,7 +273,10 @@ namespace WorldServer.World.Objects.Instances
                     player.Teleport(Region, player._Value.ZoneId, (uint)player._Value.WorldX, (uint)player._Value.WorldY, (ushort)player._Value.WorldZ, (ushort)player._Value.WorldO);
                 }
 
-                Region.CheckZone(player);
+                // Cross-region Teleport already queues placement. The destination
+                // region attaches the landing cell after it takes ownership.
+                if (alreadyInRegion)
+                    Region.CheckZone(player);
 
                 InstanceService.SavePlayerIDs(ZoneID + ":" + ID, Players);
 
@@ -302,14 +296,27 @@ namespace WorldServer.World.Objects.Instances
 
         private void LoadObjects()
         {
+            // Cells share their source rows across region copies. Only this copy owns these placements.
+            Region.InstanceObjectSpawnIds = new HashSet<uint>();
             foreach (var obj in Info.Objects)
             {
-				InstanceObject o = null;
+				var proto = GameObjectService.GetGameObjectProto(obj.Entry);
+				if (proto == null)
+				{
+					Log.Error("Instance " + ID, "Missing game object prototype " + obj.Entry);
+					continue;
+				}
+				InstanceObject o;
 				if (obj.DoorID != 0)
-					o = new InstanceDoor(this, obj);
+					o = new InstanceDoor(this, obj, proto);
 				else
-					o = new InstanceObject(this, obj);
+					o = new InstanceObject(this, obj, proto);
 
+				// Some instance rows reuse a source at a different location.
+				if (o.Spawn.Guid != 0 && GameObjectService.GameObjectSpawns.TryGetValue(o.Spawn.Guid, out var source) &&
+					source.ZoneId == o.Spawn.ZoneId && source.WorldX == o.Spawn.WorldX &&
+					source.WorldY == o.Spawn.WorldY && source.WorldZ == o.Spawn.WorldZ)
+					Region.InstanceObjectSpawnIds.Add(source.Guid);
 				Region.AddObject(o, Info.ZoneID, true);
 				o.SetZone(Region.GetZoneMgr(Info.ZoneID));
 				Region.CheckZone(o);
@@ -799,13 +806,10 @@ namespace WorldServer.World.Objects.Instances
         {
             lock (GroupsinCombat)
             {
-                if (!GroupsinCombat.Contains(GroupID) || rezall)
+                if (!rezall && !GroupsinCombat.Remove(GroupID))
                     return;
-                GroupsinCombat.Remove(GroupID);
-
-                _Spawns.TryGetValue(GroupID, out List<InstanceSpawn> spawns);
-                if (spawns == null)
-                    spawns = new List<InstanceSpawn>();
+                if (!_Spawns.TryGetValue(GroupID, out var spawns))
+                    return;
                 for (int i =0;i < spawns.Count ; i++)
                 {
                     if(spawns[i].IsDead)
@@ -814,7 +818,6 @@ namespace WorldServer.World.Objects.Instances
                         spawns[i] = IS;
                     }
                 }
-                _Spawns[GroupID] = spawns;
             }
         }
 

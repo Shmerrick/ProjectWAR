@@ -16,29 +16,13 @@ using Opcodes = WorldServer.NetWork.Opcodes;
 namespace WorldServer.World.Objects
 {
 
-    static class RandomEnumerable
-    {
-        public static T RandomElement<T>(this IEnumerable<T> enumerable)
-        {
-            return enumerable.RandomElementUsing<T>(new Random());
-        }
-
-        public static T RandomElementUsing<T>(this IEnumerable<T> enumerable, Random rand)
-        {
-            if (enumerable.Count() <= 0)
-            {
-                return default(T);
-            }
-            int index = rand.Next(0, enumerable.Count());
-            return enumerable.ElementAt(index);
-        }
-    }
-
     public class GoldBag
     {
         public uint bagWon;
         public byte careerLine;
         public string plrName;
+        internal MailItem Contents;
+        internal byte ChestSlot;
         public GoldBag(uint OurBagWon, byte OurPlrCareer, string OurPlrName)
         {
             bagWon = OurBagWon;
@@ -72,13 +56,13 @@ namespace WorldServer.World.Objects
 
         List<KeyValuePair<uint, ContributionInfo>> _preRoll;
         List<KeyValuePair<uint, ContributionInfo>> _postRoll;
-        Dictionary<uint, GoldBag> _lootBags = new Dictionary<uint, GoldBag>();
+        private readonly Dictionary<uint, GoldBag> _lootBags = new Dictionary<uint, GoldBag>();
 
         private readonly PQuest_Info _publicQuestInfo;
 
         public GoldChest(GameObject_spawn spawn, PQuest_Info info, ref Dictionary<uint, ContributionInfo> players, float bagCountMod, RegionMgr region)
+            : base(spawn)
         {
-            Spawn = spawn;
             _publicQuestInfo = info;
             //Note: _amountOfBags is the original calulation for generating bags, testing math.min to see if this is the cause of the empty bags (clientside limitations)
             int _amountOfBags = (int)(players.Count * bagCountMod);
@@ -578,17 +562,21 @@ namespace WorldServer.World.Objects
                 _availableBags[i] = _bags[i];
             }
 
-            foreach (KeyValuePair<uint, ContributionInfo> contribution in _postRoll)
+            for (int postIndex = 0; postIndex < _postRoll.Count; postIndex++)
             {
+                var contribution = _postRoll[postIndex];
+                if (contribution.Value.OptOutType == 1)
+                    continue;
                 byte bagWon = GetWonBagType(contribution.Value.OptOutType == 2);
 
-                // No more bags to be won at this index or any after it.
                 if (bagWon == 0)
-                    break;
+                    continue;
                 Log.Success("Winner", contribution.Value.PlayerName + " Realm: " + contribution.Value.PlayerRealm + " Bag Type: " + bagWon.ToString());
 
                 contribution.Value.BagWon = bagWon;
-                _lootBags.Add(contribution.Key, new GoldBag(PublicQuest.GetBag(contribution.Value.BagWon), contribution.Value.PlayerCareerLine, contribution.Value.PlayerName));
+                _lootBags.Add(contribution.Key, new GoldBag(PublicQuest.GetBag(bagWon),
+                    contribution.Value.PlayerCareerLine, contribution.Value.PlayerName)
+                    { ChestSlot = (byte)Math.Min(byte.MaxValue, postIndex) });
             }
         }
 
@@ -610,11 +598,16 @@ namespace WorldServer.World.Objects
                 return;
 
             GameObject_proto proto = GameObjectService.GetGameObjectProto(188);
+            if (proto == null)
+            {
+                Log.Error("GoldChest", "Missing reward chest prototype 188 for public quest " + info.Entry);
+                return;
+            }
 
             GameObject_spawn spawn = new GameObject_spawn
             {
                 Guid = (uint)GameObjectService.GenerateGameObjectSpawnGUID(),
-                WorldO = 0,
+                WorldO = info.GoldChestWorldO,
                 WorldY = info.GoldChestWorldY,
                 WorldZ = info.GoldChestWorldZ,
                 WorldX = info.GoldChestWorldX,
@@ -622,6 +615,13 @@ namespace WorldServer.World.Objects
             };
 
             spawn.BuildFromProto(proto);
+            if (info.ZoneId == 60 || info.ZoneId == 160)
+            {
+                // Chest display 1658: INSTANCE_GUNBAD_PART1 167267 and bastion_stairs 15500.
+                // Keep the four changing bytes at payload offset 32 at their server default.
+                spawn.Unks = new ushort[] { 0x1e00, 0, 0, 0x34, 0, 0 };
+                spawn.Unk3 = 0x3264;
+            }
 
             GoldChest chest = new GoldChest(spawn, info, ref players, bagCountMod, region);
 
@@ -641,9 +641,15 @@ namespace WorldServer.World.Objects
             if (IsDisposed)
                 return;
 
-            try
+            List<KeyValuePair<uint, GoldBag>> unclaimed;
+            lock (_lootBags)
             {
-                foreach (KeyValuePair<uint, GoldBag> loot in _lootBags)
+                unclaimed = _lootBags.ToList();
+                _lootBags.Clear();
+            }
+            foreach (KeyValuePair<uint, GoldBag> loot in unclaimed)
+            {
+                try
                 {
                     Character_mail mail = new Character_mail
                     {
@@ -658,21 +664,15 @@ namespace WorldServer.World.Objects
                         Opened = false
                     };
 
-                    //Mail.CharacterIdSender = plr.CharacterId;
-                    MailItem item = GenerateBag(loot.Key);
-                    if (item != null)
-                    {
-                        mail.Items.Add(item);
-                        CharMgr.AddMail(mail);
-                    }
+                    mail.Items.Add(GetBagContents(loot.Value));
+                    if (!CharMgr.AddMail(mail))
+                        Log.Error("GoldChest", "Missing mail recipient " + loot.Key + " for quest " + _publicQuestInfo.Entry);
+                }
+                catch (Exception error)
+                {
+                    Log.Error("GoldChest", "Failed to mail quest " + _publicQuestInfo.Entry + " bag to " + loot.Key + ": " + error);
                 }
             }
-            catch (NullReferenceException)
-            {
-                Log.Error("GoldChest", "Failed to mail loot.");
-            }
-
-            _lootBags = new Dictionary<uint, GoldBag>();
 
             base.Dispose();
         }
@@ -694,14 +694,16 @@ namespace WorldServer.World.Objects
             }
 
             GoldBag bag;
-            if (_lootBags.TryGetValue(player.CharacterId, out bag))
+            lock (_lootBags)
+                _lootBags.TryGetValue(player.CharacterId, out bag);
+            if (bag != null)
             {
                 player.TokInterface.FireHelpTips(HelpTipTrigger.PublicQuestBag);
 
                 PacketOut Out = new PacketOut((byte)Opcodes.F_INTERACT_RESPONSE, 32);
                 Out.WriteByte(4);
                 Out.WriteByte(1);
-                Out.WriteByte(1);
+                Out.WriteByte(bag.ChestSlot);
                 Item.BuildItem(ref Out, null, ItemService.GetItem_Info(bag.bagWon), null, 0, 1);
                 player.SendPacket(Out);
             }
@@ -716,37 +718,38 @@ namespace WorldServer.World.Objects
 
         public void TakeLoot(Player plr)
         {
-            Character chara = CharMgr.GetCharacter(plr.CharacterId, false);
-
-            MailItem items = GenerateBag(chara.CharacterId);
-
-            ItemResult result = plr.ItmInterface.CreateItem(ItemService.GetItem_Info(items.id), 1, items.talisman, items.primary_dye, items.secondary_dye, false);
-
-            if (result == ItemResult.RESULT_OK)
-                _lootBags.Remove(plr.CharacterId);
-            else if (result == ItemResult.RESULT_MAX_BAG)
+            ItemResult result;
+            lock (_lootBags)
+            {
+                if (!_lootBags.TryGetValue(plr.CharacterId, out GoldBag bag))
+                    return;
+                MailItem items = GetBagContents(bag);
+                // Consume the award when the item enters inventory. A failed client
+                // notification after that point must not reopen the award for pickup or mail.
+                result = plr.ItmInterface.CreateItem(ItemService.GetItem_Info(items.id), 1, items.talisman,
+                    items.primary_dye, items.secondary_dye, false, 0, false, () => _lootBags.Remove(plr.CharacterId));
+            }
+            if (result == ItemResult.RESULT_MAX_BAG)
                 plr.SendLocalizeString("", ChatLogFilters.CHATLOGFILTERS_LOOT, Localized_text.TEXT_OVERAGE_CANT_LOOT);
 
         }
 
         public void TakeAll(Player player)
         {
-            if (player.ItmInterface.GetTotalFreeInventorySlot() < 1)
-                player.SendLocalizeString("", ChatLogFilters.CHATLOGFILTERS_LOOT, Localized_text.TEXT_OVERAGE_CANT_LOOT);
-            else
-                TakeLoot(player);
+            TakeLoot(player);
         }
 
         public MailItem GenerateBag(uint characterId)
         {
-            GoldBag bag;
-            byte bagtype = 0;
-            if (!_lootBags.TryGetValue(characterId, out bag))
-            {
-                Log.Error("Bag ERROR: ", "There is no bag for player of ID: " + characterId);
-                return null;
-            }
+            lock (_lootBags)
+                return _lootBags.TryGetValue(characterId, out GoldBag bag) ? GetBagContents(bag) : null;
+        }
 
+        private MailItem GetBagContents(GoldBag bag)
+        {
+            if (bag.Contents != null)
+                return bag.Contents;
+            byte bagtype = 0;
             switch (bag.bagWon)
             {
                 case 9940: bagtype = 1; break;
@@ -762,30 +765,20 @@ namespace WorldServer.World.Objects
 
             List<Talisman> items = new List<Talisman>();
 
-            var results = from pqitems in PQuestService._PQLoot
-                          where ((pqitems.PQType == _publicQuestInfo.PQType) && (pqitems.Career & (1 << bag.careerLine - 1)) != 0) && pqitems.Bag == bagtype && (pqitems.Chapter == _publicQuestInfo.Chapter || pqitems.PQTier == _publicQuestInfo.PQTier || pqitems.PQEntry == _publicQuestInfo.Entry)
-                          select pqitems;
-
-
-            if (results.Count() == 0)
-            {
-                Log.Error("Bag ERROR: ", "SQL returned 0 items for: " + bag.plrName + ", SQL statement: where PQType ==" + _publicQuestInfo.PQType + ", AND bitwise & " + (1 << bag.careerLine - 1) + ", AND bagtype " + bagtype + " AND chapter " + _publicQuestInfo.Chapter + " OR PQTeir " + _publicQuestInfo.PQTier + " OR PQEntry " + _publicQuestInfo.Entry);
-            }
-
-            uint itemid = 0;
-
+            var choices = PQuestService._PQLoot.Where(row => row.PQType == _publicQuestInfo.PQType &&
+                (row.Career & (1 << (bag.careerLine - 1))) != 0 && row.Bag == bagtype &&
+                row.MatchesQuest(_publicQuestInfo)).ToList();
             PQuest_Loot loot = null;
+            if (choices.Count == 0)
+                Log.Error("GoldChest", "No equipment for quest " + _publicQuestInfo.Entry +
+                    ", career " + bag.careerLine + ", bag " + bagtype);
+            else
+                loot = choices[StaticRandom.Instance.Next(choices.Count)];
 
-            if (results.Count() > 0)
-            {
-                loot = results.RandomElementUsing(StaticRandom.Instance);
-            }
-
-            if (loot != null)
-                itemid = loot.ItemID;
-
-            if (itemid > 0)
-                items.Add(new Talisman(itemid, 1, 0, 0));
+            if (loot != null && loot.ItemID > 0)
+                items.Add(new Talisman(loot.ItemID, 1, 0, 0));
+            if (loot != null && loot.AdditionalItemID != 0)
+                items.Add(new Talisman(loot.AdditionalItemID, 1, 0, 0));
 
 
             // This is generating medallion rewards inside bags
@@ -805,14 +798,20 @@ namespace WorldServer.World.Objects
                     chestitem = 208470; //was conq crest now war crest
                 }
 
-                items.Add(new Talisman(chestitem, (byte)(bagtype == 4 ? 5 : bagtype), 0, 0));
+                if (chestitem != 0)
+                    items.Add(new Talisman(chestitem, (byte)(bagtype == 4 ? 5 : bagtype), 0, 0));
 
             }
 
 
 
-            ushort money = (ushort)(100 * _publicQuestInfo.PQDifficult * _publicQuestInfo.Chapter * bagtype);
-            return new MailItem(bag.bagWon, items, _publicQuestInfo.PQCraftingBag, money, 1);
+            ushort money = loot != null && loot.BagMoney != 0
+                ? loot.BagMoney
+                : (ushort)(100 * _publicQuestInfo.PQDifficult * _publicQuestInfo.Chapter * bagtype);
+            ushort profile = loot != null && loot.CraftingProfile != 0
+                ? loot.CraftingProfile : _publicQuestInfo.GetCraftingProfile(bag.bagWon);
+            bag.Contents = new MailItem(bag.bagWon, items, profile, money, 1);
+            return bag.Contents;
 
         }
         public byte GetWonBagType(bool optOutGold)
@@ -876,7 +875,8 @@ namespace WorldServer.World.Objects
             Out.WriteByte(_bags[blue]);
             Out.WriteByte(_bags[green]);
             Out.WriteByte(_bags[white]); // white
-            Out.Fill(0, 3);
+            Out.Fill(0, 2);
+            Out.WriteByte((byte)Math.Min(24, _preRoll.Count));
 
             WritePreRolls(Out);
 
@@ -901,13 +901,9 @@ namespace WorldServer.World.Objects
             Out.WriteByte(playerRoll.BagWon);  // bag won
 
             Out.Fill(0, 2);
-            //Out.WriteUInt16(TIME_PQ_RESET);
-            Out.WriteByte(0);
-            Out.WriteByte(3);
-
-
-            Out.WriteByte(0);
-            Out.WriteByte(0);
+            // bastion_stairs frames 15501 and 46265 carry 180000 and 120000 ms.
+            uint resetMs = _publicQuestInfo.CompletionResetSeconds * 1000u;
+            Out.WriteUInt32(resetMs != 0 ? resetMs : 0x00030000u);
             Out.WriteByte(1);
             Out.Fill(0, 27);
             //

@@ -91,6 +91,8 @@ namespace WorldServer.World.Objects
             WorldPosition.X = Spawn.WorldX;
             WorldPosition.Y = Spawn.WorldY;
             WorldPosition.Z = Spawn.WorldZ;
+            if (IsBrassLegionAltar)
+                CaptureDuration = 5;
 
             UpdateOffset();
 
@@ -98,7 +100,7 @@ namespace WorldServer.World.Objects
             base.OnLoad();
             IsActive = true;
             Looted = false;
-            Interactable = true;
+            Interactable = InteractableOnLoad;
 
             IsAttackable = Spawn.Proto.IsAttackable;
 
@@ -195,6 +197,7 @@ namespace WorldServer.World.Objects
 
         #region Interaction
 
+        protected virtual bool InteractableOnLoad => true;
         private bool _interactable;
         public bool Interactable
         {
@@ -283,7 +286,7 @@ namespace WorldServer.World.Objects
                         return;
                         
                     case 98878:     // Hardcoded portal for Gunbad
-                        ZoneJump(player, 60);
+                        ReturnToGunbadEntrance(player);
                         return;
                 }
 
@@ -324,7 +327,7 @@ namespace WorldServer.World.Objects
             HandleCustomInteraction();
 
             PublicQuest pq = player.QtsInterface.PublicQuest;
-            pq?.HandleEvent(player, Objective_Type.QUEST_USE_GO, Spawn.Entry, 1, 50);
+            pq?.HandleGameObjectUse(player, this);
 
             if (Spawn.Proto.TokUnlock != null && Spawn.Proto.TokUnlock.Length > 1 && IsAttackable == 0)
             { 
@@ -514,6 +517,10 @@ namespace WorldServer.World.Objects
                 this.UpdateVfxState(this.VfxState);
         }
 
+        // STEP OF HATRED 2 frame 1746, upper Khornite Altar (0x0a2d).
+        internal bool IsBrassLegionAltar => Spawn.ZoneId == 160 && Spawn.Entry == 100536 &&
+            (Spawn.Guid == 260340 || Spawn.Guid == 260341);
+
         public override void NotifyInteractionComplete(NewBuff b)
         {
             HandleInteractionEvents(CapturingPlayer);
@@ -701,22 +708,22 @@ namespace WorldServer.World.Objects
                 player.Teleport(jump.ZoneID, jump.WorldX, jump.WorldY, jump.WorldZ, jump.WorldO);
         }
 
-        private void ZoneJump(Player player, ushort ZoneId) // This is used to teleport players outside from instances to the entrance of dungeon
+        private static void ReturnToGunbadEntrance(Player player)
         {
-            uint X = 0, Y = 0;
-            ushort Z = 0, O = 0;
-
-            switch (ZoneId)
+            const ushort cave = 60;
+            if (player.Zone?.ZoneId == 64 || player.Zone?.ZoneId == 65)
             {
-                case 60:
-                    X = 851953;
-                    Y = 848249;
-                    Z = 28899;
-                    O = 3846;
-                    break;
+                var zone = ZoneService.GetZone_Info(cave);
+                if (zone == null)
+                    return;
+                // INSTANCE_GUNBAD_PART1 frame 171205 and PART2 frame 1950
+                // give the same entrance position after removing the atlas shift.
+                var landing = ZoneService.GetWorldPosition(zone, 32598, 28974, 28899);
+                player.Teleport(cave, (uint)landing.X, (uint)landing.Y, 28899, 4061);
+                return;
             }
 
-            player.Teleport(ZoneId, X,Y,Z,O);
+            player.Teleport(cave, 851953, 848249, 28899, 3846);
         }
 
         #endregion

@@ -53,6 +53,20 @@ WHERE s.ZoneId IN (60,63,64,65,66,160,163,164,165,166)
  AND ((s.Type=1 AND c.Entry IS NULL) OR (s.Type=2 AND g.Entry IS NULL))
 GROUP BY s.ZoneId,o.Entry,s.Objective,s.Type,s.Entry ORDER BY s.ZoneId,s.Objective
 '@)
+    # Check each colour directly. A random chest roll can miss an empty pool.
+    # characterinfo contains the character creation careers.
+    $emptyNurseryPools = @(Read-DungeonQuery @'
+SELECT q.Entry AS Quest,c.CareerLine,b.Bag
+FROM pquest_info q
+CROSS JOIN characterinfo c
+CROSS JOIN (SELECT 1 AS Bag UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5) b
+WHERE q.Entry=514 AND q.ZoneId=60 AND q.Chapter=0
+ AND NOT EXISTS (
+ SELECT 1 FROM pquest_loot l WHERE l.Bag=b.Bag AND l.PQType=q.PQType AND (l.Career & (1 << (c.CareerLine-1)))<>0
+ AND CASE WHEN l.PQEntry<>0 THEN l.PQEntry=q.Entry
+          WHEN l.PQTier<>0 THEN l.PQTier=q.PQTier ELSE l.Chapter=0 END)
+ORDER BY c.CareerLine,b.Bag
+'@)
     $unattached = @(Read-DungeonQuery @'
 SELECT s.ZoneId,s.Objective,o.Entry AS Quest,q.ZoneId AS QuestZone,COUNT(*) AS SpawnRows
 FROM pquest_spawns s LEFT JOIN pquest_objectives o ON o.Guid=s.Objective
@@ -93,6 +107,8 @@ GROUP BY s.Source,s.ZoneId ORDER BY s.ZoneId,s.Source
     [pscustomobject]@{
         PublicQuests = $quests
         MissingPQPrototypes = $missing
+        EmptyNurseryEquipmentPools = @($emptyNurseryPools | Where-Object CareerLine -eq 1)
+        EmptyNurseryEquipmentPoolsByCareer = $emptyNurseryPools
         UnattachedOrCrossZonePQSpawns = $unattached
         ObjectivesWithoutOwnSpawns = $emptyObjectives
         InstanceExits = $instances

@@ -14,16 +14,45 @@ namespace WorldServer.World.Objects.PublicQuests
     {
         private readonly PQuestObjective _objective;
         private readonly PublicQuest _publicQuest;
+        private readonly byte _spawnImmunityMask;
 
-        public PQuestCreature(Creature_spawn spawn, PQuestObjective objective, PublicQuest publicQuest) : base(spawn)
+        public PQuestCreature(Creature_spawn spawn, PQuestObjective objective, PublicQuest publicQuest,
+            byte spawnImmunityMask = 0) : base(spawn)
         {
             _objective = objective;
             _publicQuest = publicQuest;
+            _spawnImmunityMask = spawnImmunityMask;
+            if (spawnImmunityMask != 0)
+                AddCrowdControlImmunity(spawnImmunityMask);
 
             if (objective.Objective.Type == (byte)Objective_Type.QUEST_PROTECT_UNIT)
                 EvtInterface.AddEvent(Protected, objective.Objective.Time * 1000, 1);
 
             EvtInterface.AddEventNotify(EventName.OnLeaveCombat, _publicQuest.MobLeavingCombat);
+        }
+
+        public override void OnLoad()
+        {
+            base.OnLoad();
+            if (_publicQuest.Info.Entry != 515 || _objective.ObjectiveID != 2307 || Spawn.Entry != 37966)
+                return;
+
+            // INSTANCE_GUNBAD_PART1 163026, 163146–163739. The first point is an
+            // observed position on the approach; subsequent points are wire destinations.
+            AiInterface.Waypoints = new List<Waypoint>
+            {
+                VerboomWaypoint(26447, 43658, 26372), VerboomWaypoint(26234, 43477, 26386),
+                VerboomWaypoint(25825, 43098, 26336), VerboomWaypoint(25828, 42819, 26334),
+                VerboomWaypoint(25980, 42468, 26344), VerboomWaypoint(25902, 42163, 26342)
+            };
+            AiInterface.CurrentWaypointType = Waypoint.StartToEnd;
+        }
+
+        private Waypoint VerboomWaypoint(uint pinX, uint pinY, uint z)
+        {
+            return new Waypoint { X = ((uint)Zone.Info.OffX << 12) + pinX,
+                Y = ((uint)Zone.Info.OffY << 12) + pinY, Z = z, Speed = 235,
+                TextOnStart = string.Empty, TextOnEnd = string.Empty };
         }
 
         public override void RezUnit()
@@ -32,7 +61,7 @@ namespace WorldServer.World.Objects.PublicQuests
             {
                 lock (_objective.ActiveCreatures) {
                     _objective.ActiveCreatures.Remove(this);
-                    PQuestCreature newCreature = new PQuestCreature(Spawn, _objective, _publicQuest);
+                    PQuestCreature newCreature = new PQuestCreature(Spawn, _objective, _publicQuest, _spawnImmunityMask);
                     newCreature.PQSpawnId = this.PQSpawnId;
                     _objective.ActiveCreatures.Add(newCreature);
                     Region.AddObject(newCreature, Spawn.ZoneId);
@@ -95,35 +124,21 @@ namespace WorldServer.World.Objects.PublicQuests
                 return;
 
             Player looter = null;
+            Player firstContributor = null;
             uint bestDamage = 0;
 
             foreach (KeyValuePair<Player, uint> kvpair in DamageSources)
             {
                 Player curPlayer = kvpair.Key;
 
-                if (curPlayer == null)
+                if (curPlayer == null || kvpair.Value == 0)
                     continue;
+                if (firstContributor == null)
+                    firstContributor = curPlayer;
 
                 float damageFactor = (float)kvpair.Value / TotalDamageTaken;
 
                 uint xpShare = (uint)(totalXP * damageFactor);
-
-                // Handle contribution to the PQ.
-                int rankMod;
-
-                switch (Rank)
-                {
-                    case 1:
-                        rankMod = 4;
-                        break;
-                    case 2:
-                        rankMod = 20; break;
-                    default:
-                        rankMod = 1; break;
-                }
-                
-                _publicQuest.HandleEvent(curPlayer, Objective_Type.QUEST_KILL_MOB, Spawn.Entry, bestDamage == 0 ? 1 : 0, (ushort)(100 * damageFactor * rankMod));
-                curPlayer.SendClientMessage("Received " + 100 * damageFactor * rankMod + " contribution for dealing damage.", ChatLogFilters.CHATLOGFILTERS_QUEST, true);
 
                 // Solo player, add their rewards directly.
                 if (curPlayer.PriorityGroup == null)
@@ -159,11 +174,26 @@ namespace WorldServer.World.Objects.PublicQuests
                     kvpair.Key.AddXpCount(killer, kvpair.Value.XP);
             }
 
-            if (looter != null)
-                GenerateLoot(looter, 1f);
-
-            CreditQuestKill(looter);
             _publicQuest.NotifyKilled(this);
+            _publicQuest.HandleCreatureDeath(firstContributor, this);
+            if (looter != null)
+            {
+                GenerateLoot(looter, 1f);
+                CreditQuestKill(looter);
+            }
+        }
+
+        internal void CreditDamageContributors()
+        {
+            int rankMultiplier = Rank == 1 ? 4 : Rank == 2 ? 20 : 1;
+            foreach (var source in DamageSources)
+            {
+                if (source.Value == 0)
+                    continue;
+                ushort share = (ushort)(100 * ((float)source.Value / TotalDamageTaken) * rankMultiplier);
+                _publicQuest.CreditContribution(source.Key, share);
+                source.Key.SendClientMessage("Received " + share + " contribution for dealing damage.", ChatLogFilters.CHATLOGFILTERS_QUEST, true);
+            }
         }
 
         public void Protected()

@@ -49,6 +49,7 @@ namespace WorldServer.World.Map
         public RewardManager RewardManager;
         public Scenario Scenario;
         public List<Zone_Info> ZonesInfo;
+        internal HashSet<uint> InstanceObjectSpawnIds;
 
         public RegionMgr(ushort regionId, List<Zone_Info> zones, string name, IBattlefrontCommunications battlefrontCommunications)
         {
@@ -218,16 +219,19 @@ namespace WorldServer.World.Map
             // which is already the condition for adding the object to the resolved zone.
             if (info != null && info != obj.Zone?.Info) AddObject(obj, info.ZoneId);
 
-            var curCell = obj._Cell;
-            var newCell = GetCell(obj.XOffset, obj.YOffset);
+            PlaceInCell(obj, obj.XOffset, obj.YOffset);
+            return info?.ZoneId ?? 0;
+        }
 
+        internal void PlaceInCell(Object obj, ushort offsetX, ushort offsetY)
+        {
+            var curCell = obj._Cell;
+            var newCell = GetCell(offsetX, offsetY);
             if (newCell == null || newCell == curCell)
-                return info?.ZoneId ?? 0;
+                return;
 
             curCell?.RemoveObject(obj);
-            newCell.AddObject(obj); // On l'ajoute dans le nouveau cell
-
-            return info?.ZoneId ?? 0;
+            newCell.AddObject(obj);
         }
 
         public void Update()

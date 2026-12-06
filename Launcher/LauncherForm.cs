@@ -1,4 +1,4 @@
-﻿using NLog;
+using NLog;
 using System;
 using System.Configuration;
 using System.Diagnostics;
@@ -43,12 +43,12 @@ namespace Launcher
         /// <summary>
         /// Gets the local server TCP port used for local login and account creation.
         /// </summary>
-        public static int LocalServerPort { get; } = 8000;
+        public static int LocalServerPort => Client.LocalServerPort;
 
         /// <summary>
         /// Gets the test server TCP port used for standard login requests.
         /// </summary>
-        public static int TestServerPort { get; } = 8000;
+        public static int TestServerPort => Client.TestServerPort;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="LauncherForm"/> class.
@@ -352,7 +352,7 @@ namespace Launcher
                 Client.User = userCode;
 
                 string encryptedPassword = ComputeSha256Hash(userCode + ":" + userPassword);
-                Logger.Info($@"Connecting to : {TestServerIP}:{TestServerPort} as {userCode} [{encryptedPassword}]");
+                Logger.Info($@"Connecting to : {TestServerIP}:{TestServerPort} as {userCode}");
                 Logger.Info($"Sending CL_START to {TestServerIP}:{TestServerPort}");
 
                 PacketOut packet = new PacketOut((byte)Opcodes.CL_START);
@@ -504,7 +504,7 @@ namespace Launcher
                 Client.User = userCode;
 
                 string encryptedPassword = ComputeSha256Hash(userCode + ":" + userPassword);
-                Logger.Info($@"Connecting to : {LocalServerIP}:{LocalServerPort} as {userCode} [{encryptedPassword}]");
+                Logger.Info($@"Connecting to : {LocalServerIP}:{LocalServerPort} as {userCode}");
                 Logger.Info($"Sending CL_START to {LocalServerIP}:{LocalServerPort}");
 
                 PacketOut packet = new PacketOut((byte)Opcodes.CL_START);

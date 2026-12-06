@@ -12,6 +12,23 @@ namespace WorldServer.World.Objects.PublicQuests
 
         public PQuestObjective Objective;
 
+        // INSTANCE_GUNBAD_PART1 164910/164911: both fires are scenery for the Herald objective.
+        private bool IsHeraldBrazier => Objective?.ObjectiveID == 2309 && Spawn.DisplayID == 1611 && Name == "Brazier Fire";
+        protected override bool InteractableOnLoad => !IsHeraldBrazier;
+
+        public override void SendInteract(Player player, WorldServer.NetWork.Handler.InteractMenu menu)
+        {
+            if (!IsHeraldBrazier)
+                base.SendInteract(player, menu);
+        }
+
+        internal void RemoveFromStage()
+        {
+            if (IsHeraldBrazier && Objective.IsDone())
+                SendDeath();
+            Destroy();
+        }
+
         public PQuestGameObject(GameObject_spawn spawn, PQuestObjective objective)
         {
             this.Spawn = spawn;
@@ -40,11 +57,16 @@ namespace WorldServer.World.Objects.PublicQuests
             if (Entry == PerishedSoulEntry)
                 SendSoulHarvestEffect();
 
+            SendDeath();
+            Destroy();
+        }
+
+        private void SendDeath()
+        {
             PacketOut death = new PacketOut((byte)Opcodes.F_OBJECT_DEATH, 12);
             death.WriteUInt16(Oid);
             death.Fill(0, 10);
             DispatchPacket(death, true);
-            Destroy();
         }
 
         private void SendSoulHarvestEffect()

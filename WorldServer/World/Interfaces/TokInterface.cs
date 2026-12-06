@@ -334,26 +334,19 @@ namespace WorldServer.World.Interfaces
 
         public void AddToks(string Toks)
         {
+            // creature_protos.TokUnlock uses "0" for creatures without a reward.
+            if (string.IsNullOrEmpty(Toks) || Toks == "0")
+                return;
+
             if (!_loaded)
             {
                 Log.Error("ToKSystem", "Tried to add ToK when system wasn't loaded.\n" + Environment.StackTrace);
                 return;
             }
 
-            if (!string.IsNullOrEmpty(Toks))
+            foreach (string value in Toks.Split(';'))
             {
-                ushort tok;
-
-                string[] tmp = Toks.Split(';');
-                if (tmp.Length > 0)
-                {
-                    foreach (string st in tmp)
-                    {
-                        if (ushort.TryParse(st, out tok))
-                            AddTok(tok);
-                    }
-                }
-                else if (ushort.TryParse(Toks, out tok))
+                if (ushort.TryParse(value, out ushort tok) && tok != 0)
                     AddTok(tok);
             }
         }

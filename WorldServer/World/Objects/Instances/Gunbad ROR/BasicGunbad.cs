@@ -158,7 +158,7 @@ namespace WorldServer.World.Objects.Instances.Gunbad
             stuffInRange.Clear();
         }
 
-        public void CreateExitPortal(int X, int Y, int Z, int O)
+        protected void CreateExitPortal(ushort pinX, ushort pinY, ushort pinZ, ushort heading)
         {
             GameObject_proto Proto = GameObjectService.GetGameObjectProto(98878); // This is portal
 
@@ -176,10 +176,11 @@ namespace WorldServer.World.Objects.Instances.Gunbad
             GameObject_spawn Spawn = new GameObject_spawn();
             Spawn.Guid = (uint)GameObjectService.GenerateGameObjectSpawnGUID();
             Spawn.BuildFromProto(Proto);
-            Spawn.WorldO = O;
-            Spawn.WorldX = X;
-            Spawn.WorldY = Y;
-            Spawn.WorldZ = Z;
+            var world = ZoneService.GetWorldPosition(Obj.Zone.Info, pinX, pinY, pinZ);
+            Spawn.WorldO = heading;
+            Spawn.WorldX = world.X;
+            Spawn.WorldY = world.Y;
+            Spawn.WorldZ = world.Z;
             Spawn.ZoneId = (ushort)Obj.ZoneId;
             GameObject go = Obj.Region.CreateGameObject(Spawn);
             go.Respawn = 0;

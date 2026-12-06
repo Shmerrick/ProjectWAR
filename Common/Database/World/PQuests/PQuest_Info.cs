@@ -57,6 +57,13 @@ namespace Common
         public int GoldChestWorldZ { get; set; }
 
         [DataElement(AllowDbNull = false)]
+        public ushort GoldChestWorldO { get; set; }
+
+        // Interval after a successful public quest. Zero keeps the zone default.
+        [DataElement(AllowDbNull = false)]
+        public ushort CompletionResetSeconds { get; set; }
+
+        [DataElement(AllowDbNull = false)]
         public byte PQType { get; set; }
 
         [DataElement(AllowDbNull = false)]
@@ -70,6 +77,14 @@ namespace Common
 
         [DataElement(AllowDbNull = false)]
         public byte PQCraftingBag { get; set; }
+
+        [DataElement(AllowDbNull = false)]
+        public byte LesserBagCraftingProfile { get; set; }
+
+        public byte GetCraftingProfile(uint bagEntry)
+        {
+            return bagEntry == 9941 && LesserBagCraftingProfile != 0 ? LesserBagCraftingProfile : PQCraftingBag;
+        }
 
         [DataElement(AllowDbNull = false)]
         public uint SoundPQEnd { get; set; }

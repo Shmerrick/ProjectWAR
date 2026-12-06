@@ -24,9 +24,9 @@ namespace WorldServer.API
             NullValueHandling = NullValueHandling.Ignore
         };
 
-        // Icon data — loaded once from icons.xml + itemdata.csv on Start()
+        // Icon data — loaded once from icons.xml + objects.csv on Start()
         private static readonly string _iconBaseDir = @"C:\Users\Admin\Downloads\myps\interface\default\eatemplate_icons";
-        private static readonly Dictionary<uint, ushort> _itemIconIds = new Dictionary<uint, ushort>();
+        private static readonly Dictionary<uint, ushort> _iconIdsByModel = new Dictionary<uint, ushort>();
         private static readonly Dictionary<ushort, string> _iconFileNames = new Dictionary<ushort, string>();
 
         private readonly HttpListener _listener = new HttpListener();
@@ -62,7 +62,7 @@ namespace WorldServer.API
 
         private static void LoadIconData()
         {
-            _itemIconIds.Clear();
+            _iconIdsByModel.Clear();
             _iconFileNames.Clear();
 
             // 1. Parse icons.xml: iconId → texture filename (strip "Textures/" prefix, keep basename)
@@ -96,33 +96,33 @@ namespace WorldServer.API
                 Log.Error("BotEditorAPI", $"Failed to load icons.xml: {e.Message}");
             }
 
-            // 2. Parse itemdata.csv: item entry → iconId (covers vanilla entries ~1-65604)
-            string csvPath = Path.Combine(_iconBaseDir, "..", "..", "..", "data", "gamedata", "itemdata.csv");
+            // 2. Parse objects.csv: model ID (column 0) → Icon # (column 3)
+            string csvPath = Path.Combine(_iconBaseDir, "..", "..", "..", "data", "gamedata", "objects.csv");
             try
             {
                 csvPath = Path.GetFullPath(csvPath);
                 if (File.Exists(csvPath))
                 {
-                    bool header = true;
+                    // The two header rows have nonnumeric model IDs.
                     foreach (string line in File.ReadLines(csvPath))
                     {
-                        if (header) { header = false; continue; }
                         string[] parts = line.Split(',');
-                        if (parts.Length < 2) continue;
-                        if (!uint.TryParse(parts[0], out uint entry)) continue;
-                        if (!ushort.TryParse(parts[1], out ushort iconId)) continue;
-                        _itemIconIds[entry] = iconId;
+                        if (parts.Length < 4) continue;
+                        if (!uint.TryParse(parts[0], out uint modelId)) continue;
+                        if (!ushort.TryParse(parts[3], out ushort iconId)) continue;
+                        if (_iconFileNames.ContainsKey(iconId))
+                            _iconIdsByModel[modelId] = iconId;
                     }
-                    Log.Success("BotEditorAPI", $"Loaded {_itemIconIds.Count} item icon IDs from itemdata.csv.");
+                    Log.Success("BotEditorAPI", $"Loaded {_iconIdsByModel.Count} item icon IDs from objects.csv.");
                 }
                 else
                 {
-                    Log.Notice("BotEditorAPI", $"itemdata.csv not found at {csvPath}");
+                    Log.Notice("BotEditorAPI", $"objects.csv not found at {csvPath}");
                 }
             }
             catch (Exception e)
             {
-                Log.Error("BotEditorAPI", $"Failed to load itemdata.csv: {e.Message}");
+                Log.Error("BotEditorAPI", $"Failed to load objects.csv: {e.Message}");
             }
         }
 
@@ -696,7 +696,7 @@ namespace WorldServer.API
                 if (info == null)
                     continue;
 
-                _itemIconIds.TryGetValue(info.Entry, out ushort iconId);
+                _iconIdsByModel.TryGetValue(info.ModelId, out ushort iconId);
 
                 gear.Add(new GearSlotResponse
                 {
@@ -774,7 +774,7 @@ namespace WorldServer.API
                 return;
             }
 
-            _itemIconIds.TryGetValue(info.Entry, out ushort iconId);
+            _iconIdsByModel.TryGetValue(info.ModelId, out ushort iconId);
 
             Dictionary<string, int> stats = new Dictionary<string, int>();
             foreach (KeyValuePair<byte, ushort> stat in info._Stats)
@@ -831,17 +831,25 @@ namespace WorldServer.API
             string ddsPath = Path.Combine(texturesDir, fileName);
             if (!File.Exists(ddsPath))
             {
-                // Try case-insensitive match (Windows FS is case-insensitive but let's be safe)
-                string[] matches = Directory.GetFiles(texturesDir, fileName, SearchOption.TopDirectoryOnly);
-                if (matches.Length == 0) { response.StatusCode = (int)HttpStatusCode.NotFound; return; }
-                ddsPath = matches[0];
+                response.StatusCode = (int)HttpStatusCode.NotFound;
+                return;
             }
 
-            byte[] data = File.ReadAllBytes(ddsPath);
-            response.StatusCode = (int)HttpStatusCode.OK;
-            response.ContentType = "image/vnd.ms-dds";
-            response.ContentLength64 = data.LongLength;
-            response.OutputStream.Write(data, 0, data.Length);
+            using (var image = ClientDataMatrix.Services.DdsImage.TryLoad(ddsPath, out string error))
+            {
+                if (image == null)
+                {
+                    WriteError(response, HttpStatusCode.InternalServerError, "Invalid icon texture.", error);
+                    return;
+                }
+                using (var png = new MemoryStream())
+                {
+                    image.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+                    response.ContentType = "image/png";
+                    response.ContentLength64 = png.Length;
+                    png.WriteTo(response.OutputStream);
+                }
+            }
         }
 
         private static void HandlePatchTemplate(HttpListenerRequest request, HttpListenerResponse response, ResolvedBot bot)
@@ -872,7 +880,7 @@ namespace WorldServer.API
 
         private static ItemSearchResultResponse BuildItemSearchResult(Item_Info item)
         {
-            _itemIconIds.TryGetValue(item.Entry, out ushort iconId);
+            _iconIdsByModel.TryGetValue(item.ModelId, out ushort iconId);
             return new ItemSearchResultResponse
             {
                 ItemEntry = item.Entry,

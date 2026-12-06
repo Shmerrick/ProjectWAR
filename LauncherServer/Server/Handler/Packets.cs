@@ -14,7 +14,7 @@ namespace AuthenticationServer.Server.Handler {
             string username = packet.GetString();
             string password = packet.GetString();
 
-            Log.Debug("CL_CREATE", $"CL_CREATE Create Request : {username} {password} ");
+            Log.Debug("CL_CREATE", $"Create account request from {username}");
 
             CreteAccountResult result = CreteAccountResult.ACCOUNT_BANNED;
 
@@ -69,7 +69,6 @@ namespace AuthenticationServer.Server.Handler {
 
                 if (result == LoginResult.LOGIN_SUCCESS) {
                     var token = Program.AcctMgr.GenerateToken(username);
-                    Log.Debug("CL_START", "Sending token to client : " + username + " token : " + token);
                     Out.WriteString(token);
                 }
             } else

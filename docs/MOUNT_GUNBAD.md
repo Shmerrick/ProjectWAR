@@ -7,6 +7,11 @@ implemented; normal Gunbad still needs a complete client retest and the evidence
 What the live server's Mount Gunbad looked like, measured from the official capture, and what
 this branch had instead. Written 2026-09-05.
 
+November 26 correction to the historical Nursery counts below: Stage I requires 15 monstrous
+and 30 small squigs. Ten breakable slimes and one Foul Mouf kill complete the remaining stages.
+See `INSTANCE_GUNBAD_PART1`, frames 38968, 53171, 59671–59673 and 64502–64520, and
+[migration 15](../Database/15_restore_normal_dungeon_finales.sql).
+
 Zone **60**, realm-instanced (`zone_infos.Type` 4), with four boss maps: **63** Gunbad Nursery,
 **64** Gunbad Lab, **65** Squig Boss, **66** Gunbad Barracks.
 
@@ -150,13 +155,56 @@ Every kill objective of all nine quests now has at least one spawn row naming a 
 actually credits, and `NoRespawn` is 0 throughout, so the required counts are reachable through
 respawns even where an objective has fewer spawn points than its target count.
 
+## Three career-23 reward rolls
+
+The character-info packets at `sniff_h22m41` frame 11002 and `sniff_h17m28` frame 77739 identify career line 23. Tracing the named chest, receipt slot and subsequent bag menu establishes these individual rolls.
+
+| Quest | Recording | Receipt → menu | Bag and slot | Equipment options | Copper |
+|---|---|---|---|---|---:|
+| Shadowweb Spawning Grounds | sniff_h22m41 | 26710 → 35039 | Greater, 0x42 | Excavator’s Armscales and Prospector Bloodwades | 3500 |
+| Redeye Nightmare | sniff_h22m41 | 34801 → 34982 | Massive, 0x44 | Redeye Gorget | 3625 |
+| Kizzig’s Gobbo Place | sniff_h17m28 | 86946 → 86958 | Massive, 0x33 | Redeye Gorget | 2875 |
+
+The first two menus include a fifth crafting choice, Balsam Figurine (908887). The Kizzig menu has four crafting choices. Migration 27 preserves both gear options on a single Shadowweb roll and scopes each gorget reward to its quest. Drop rates remain unknown. The regression selects the recorded gorget when exercising the two gold rolls and compares choice order, cash and the complete figurine records against the captures with both Release item tables.
+
+## Mad Mixas fires
+
+`INSTANCE_GUNBAD_PART1` frames 164910 and 164911 place display 1611 at server coordinates (843109, 861687, 26080) and (843686, 860278, 26171). The matching object deaths at 167262 and 167263 follow the Herald’s death at 167248. The extracted 1.4.8 client maps display 1611 to `WORLD OBJ ge_fire_flat01`, NIF 1165, in `data/gamedata/objects.csv`. In `assetdb/fixtures/fi.0.0.ge_fire_flat01.nif`, the string at 0x5ED names the ground-flame emitter and the string at 0x649 names its fire texture. Zone 60 also places a separate `go_gunbad_lab_cauldronFX` fixture (`zones/zone060/fixtures.csv`, row ID 12). Five separate `Mwyatt Invis Controller` creates at 164874–164882 have distinct object IDs. Their functions remain unknown. See [the combat replay](DUNGEON_DIFFICULTY.md#mad-mixas-combat-and-stage-effects).
+
+### Verboom's approach
+
+In `INSTANCE_GUNBAD_PART1`, Verboom is object 0x3899 from frame 163026. Each movement destination below is also the reported position in the next row. Coordinates are local to zone 60.
+
+| Movement frame | Reported X, Y, Z | Destination X, Y, Z |
+|---|---|---|
+| 163146 | 26447, 43658, 26372 | 26234, 43477, 26386 |
+| 163257 | 26234, 43477, 26386 | 25825, 43098, 26336 |
+| 163434 | 25825, 43098, 26336 | 25828, 42819, 26334 |
+| 163528 | 25828, 42819, 26334 | 25980, 42468, 26344 |
+| 163586 | 25980, 42468, 26344 | 25902, 42163, 26342 |
+| 163739 | 25902, 42163, 26342 | Stopped |
+
+The server now uses a one-way route from the lab spawn through these six observed positions. The first leg connects the recorded spawn to the first reported position. Frames 163146–163586 carry destination speed 235. The Release replay advances the movement clock through each segment, verifies the stop, then defeats Verboom. His death announcement at frame 164492 matches `sniff_h22m41` frame 7234 byte for byte.
+
+All six `F_OBJECT_STATE` packets report 100% health. His runner call follows at 163740. This identifies where Verboom stopped in this run. The Mixas' own routes and the outcome when ten reach the cauldron remain open under BUG-225.
+
 ## Open
 
 - **BUG-069.** 24 rows on objective 2293 name creature prototype **387121**, which does not
   exist. Positional matching against the capture makes Blackfang Hatchling (38720, level 28) the
   most frequent nearest sighting — 8 of the 18 points with any sighting within 600 units — but
-  that is suggestive only, and Blackfang Hatchling is not one of that objective's credited
-  targets (15099 / 38719), so correcting it would not change whether the quest completes.
+  the species remains unidentified. In `sniff_h22m41`, Widow deaths at 20976 and 21346 advance
+  the opener. Webspinner 20622 and Venom 21666 give no credit. The Release replay completes
+  the quest for both realms with ten distinct Blackfang Widows (15099) and both bosses.
+  All 24 GUIDs, positions and the unresolved entry also appear in historical SQL blobs
+  `4f5294c7` (2019), `3e145e8b` (2020) and `47afade0` (2021). A scan of all 1,027
+  official archives checked 925,408 named monster-create packets. None matched any
+  row's Z and both horizontal coordinates modulo the 8192-unit atlas shift.
+  The upstream `ProjectWAR-SQL` import at `7cf5c65` already has all 24 placements in
+  `PVEMay2019/pquest_spawns.sql` and no definition for 387121 in its companion `creature_protos.sql`.
+  The generic captures `sniff_h22m41`
+  and `sniff_h17m28` add sightings of several Blackfang species.
+- **BUG-233.** The historical installer loot table in `ProjectWAR-SQL` (blob `f47afab4`) has 3,172 rows and none for quest 514. Its only chapter-zero PvE entries for career line 1 in bag types 2–4 are tier 4. The Release audit still finds all three Nursery equipment pools empty.
 - One stray row places `Soul of Oswin Breitenbach` (6455) in zone 60 on objective 1536, which
   belongs to public quest 332. Not a Gunbad quest; left alone.
 - The Order-side dwarf NPCs at the entrance (`creature_protos` entries in the 2000xxx range, plus

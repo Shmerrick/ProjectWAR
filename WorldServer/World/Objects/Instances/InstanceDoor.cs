@@ -13,7 +13,6 @@ namespace WorldServer.World.Objects.Instances
             set
             {
                 VfxState = (byte)(value ? 1 : 4);
-                UpdateVfxState(VfxState);
 
                 if (value)
                     Instance.DoorOpened(this);
@@ -23,7 +22,9 @@ namespace WorldServer.World.Objects.Instances
             }
         }
 
-        public InstanceDoor(Instance instance, Instance_Object info) : base(instance, info)
+        public InstanceDoor(Instance instance, Instance_Object info) : base(instance, info) { }
+
+        internal InstanceDoor(Instance instance, Instance_Object info, GameObject_proto proto) : base(instance, info, proto)
         {
 
         }

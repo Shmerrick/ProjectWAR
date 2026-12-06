@@ -8,6 +8,9 @@ namespace Common
     [Serializable]
     public class PQuest_Spawn : DataObject
     {
+        [DataElement(AllowDbNull = false)]
+        public byte CrowdControlImmunityMask { get; set; }
+
         private string _pquest_spawns_ID;
         private uint _Objective;
         private uint _Entry;

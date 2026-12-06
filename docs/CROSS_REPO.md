@@ -125,8 +125,8 @@ textures are 64×64 DXT1; 5,253 of the 5,260 referenced files are present.
 
 **Do not** route this through `itemdata.csv`'s own `icon` column. That is a different id space, it
 resolves into `icons.xml` only by coincidence, and it produces nonsense — "Greataxe of Chaotic
-Torsion" lands on `Or_TM_shield10`. `WorldServer/API/BotEditorHttpServer.cs` currently uses that
-wrong path for its item-icon route (BUG-150).
+Torsion" lands on `Or_TM_shield10`. `WorldServer/API/BotEditorHttpServer.cs` previously used that
+path. Its item responses now use the model-to-icon chain above (BUG-150).
 
 For 3D, `objects.csv` splits by asset kind: world objects carry a `NIF #`, while worn armour and
 weapons carry a `Figpart/Nif_ColumnA` name (`DW_Armor_IB_01_Body`) resolved through the Figleaf

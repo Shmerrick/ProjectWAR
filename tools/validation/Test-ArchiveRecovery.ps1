@@ -1,4 +1,7 @@
-param([string]$BuildRoot = (Join-Path $PSScriptRoot '../../bin/Release'))
+param(
+    [string]$BuildRoot = (Join-Path $PSScriptRoot '../../bin/Release'),
+    [string]$ToolkitRoot = (Join-Path $PSScriptRoot '../../../WAR-RE-Toolkit')
+)
 $ErrorActionPreference = 'Stop'
 $BuildRoot = (Resolve-Path -LiteralPath $BuildRoot).Path
 [xml]$config = Get-Content -LiteralPath (Join-Path $BuildRoot 'Configs/World.xml')
@@ -83,6 +86,34 @@ try {
     }
     $live = @(Read-DungeonQuery 'SELECT Guid FROM creature_spawns WHERE Entry=2000689 AND ZoneId=163')
     if ($live.Count -ne 0) { throw 'Unresolved archived placements unexpectedly exist in the live table.' }
+
+    $capture = Join-Path $ToolkitRoot "libs/protocolservices/Packet Logs/BASTION STAIR - LEFT WING DOK LVL 40 RR 100 THAR'IGNAN (BOSS).log.txt.gz"
+    $actors = @{}
+    & (Join-Path $PSScriptRoot 'Read-OfficialPackets.ps1') -CapturePath $capture -OpcodePattern F_CREATE_MONSTER | ForEach-Object {
+        if ($_.Index -ge 2828 -and $_.Index -le 2851) {
+            $b = $_.Bytes
+            $oid = 256*$b[3]+$b[4]
+            $nameOffset = 49 + $b[47]
+            $nameEnd = [Array]::IndexOf($b, [byte]0, $nameOffset)
+            if ($nameEnd -lt $nameOffset -or [Text.Encoding]::ASCII.GetString($b,$nameOffset,$nameEnd-$nameOffset) -cne 'Frenzied Bloodsnout^f' -or
+                256*$b[21]+$b[22] -ne 1100 -or $b[23] -ne 50 -or $b[24] -ne 33) {
+                throw "Unexpected Bloodsnout identity in frame $($_.Index)"
+            }
+            $actors.Add($oid, @(
+                (16777216L*$b[11]+65536*$b[12]+256*$b[13]+$b[14]),
+                (16777216L*$b[15]+65536*$b[16]+256*$b[17]+$b[18]),
+                (256*$b[9]+$b[10]), (256*$b[7]+$b[8])
+            ))
+        }
+    }
+    if ($actors.Count -ne 24) { throw 'Missing Bloodsnout create packets in the Thar''Ignan recording' }
+    foreach ($row in $actual) {
+        $position = $actors[[int]$row.Oid]
+        if (!$position -or ($position -join ',') -ne (@($row.WorldX,$row.WorldY,$row.WorldZ,$row.WorldO) -join ',')) {
+            throw "Archived Bloodsnout $($row.Guid) does not match its captured object ID and placement"
+        }
+    }
+    Write-Output 'PASS: all 24 archived Bloodsnout object IDs, positions and headings match original create packets.'
 
     # Exercise the archive audit's count expression against SELECT-only derived fixtures:
     # one affected empty objective, one affected populated objective, one unrelated empty one.

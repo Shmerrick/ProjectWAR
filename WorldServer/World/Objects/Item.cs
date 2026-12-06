@@ -101,6 +101,12 @@ namespace WorldServer.World.Objects
 
         public bool Load(Item_Info info, ushort slotId, ushort count)
         {
+            return Load(info, slotId, count, null, 0, 0, false);
+        }
+
+        internal bool Load(Item_Info info, ushort slotId, ushort count, List<Talisman> talismans,
+            ushort primaryDye, ushort secondaryDye, bool bound)
+        {
             Info = info;
 
             if (info == null)
@@ -118,7 +124,7 @@ namespace WorldServer.World.Objects
             if (player != null)
             {
                 if (CharSaveInfo == null)
-                    CreateCharSaveInfo(player.CharacterId);
+                    CreateCharSaveInfo(player.CharacterId, talismans, primaryDye, secondaryDye, bound);
 
                 if (info.SpellId != 0)
                     player.AbtInterface.AssignItemCooldown(this);
@@ -162,6 +168,12 @@ namespace WorldServer.World.Objects
 
         public CharacterItem CreateCharSaveInfo(uint characterId)
         {
+            return CreateCharSaveInfo(characterId, null, 0, 0, false);
+        }
+
+        private CharacterItem CreateCharSaveInfo(uint characterId, List<Talisman> talismans,
+            ushort primaryDye, ushort secondaryDye, bool bound)
+        {
             CharSaveInfo = new CharacterItem
             {
                 CharacterId = characterId,
@@ -169,10 +181,12 @@ namespace WorldServer.World.Objects
                 Entry = Info.Entry,
                 ModelId = _ModelId,
                 SlotId = _SlotId,
-                PrimaryDye = 0,
-                SecondaryDye = 0,
-                BoundtoPlayer = false
+                PrimaryDye = primaryDye,
+                SecondaryDye = secondaryDye,
+                BoundtoPlayer = bound
             };
+            if (talismans != null)
+                CharSaveInfo._Talismans = new List<Talisman>(talismans);
             CharMgr.CreateItem(CharSaveInfo);
 
             return CharSaveInfo;
@@ -515,7 +529,14 @@ namespace WorldServer.World.Objects
 
                 //66 Bytes + info.Name.Length
 
-                Out.WriteByte((byte)info._Stats.Count);  // Valid 1.4.8
+                var displayStats = info.Type == 34 && info._Stats.Count == 0 ? info.ZeroStatTypes : null;
+                Out.WriteByte((byte)(displayStats == null ? info._Stats.Count : displayStats.Count));
+                if (displayStats != null)
+                    foreach (byte stat in displayStats)
+                    {
+                        Out.WriteByte(stat);
+                        Out.Fill(0, 7);
+                    }
                 foreach (KeyValuePair<byte, ushort> Key in info._Stats)
                 {
                     if (Key.Key == (byte)Stats.AutoAttackSpeed)
@@ -697,12 +718,15 @@ namespace WorldServer.World.Objects
                 Out.WriteByte(Unks[3]); // londo : getNoChargeLeftDontDelete
                 Out.WriteByte(Unks[4]); // londo : flag count
 
-                if (info.Bind == 1 && (itm == null || !itm.BoundtoPlayer))
-                    Out.WriteByte(4);  // bind on pickup, if set to true for one item, all items with have this flag active client side
-                else if (info.Bind == 2 && (itm == null || !itm.BoundtoPlayer)) //
-                    Out.WriteByte(8);   // bind on equip, if set to true for one item, all items with have this flag active client side
-                else
-                    Out.WriteByte(0);
+                // Crafting materials carry a separate display flag in the binding byte
+                // (INSTANCE_GUNBAD_PART1, F_MYSTERY_BAG 306736 and 322168).
+                byte flags = (byte)(info.Type == 34 ? Unks[5] & 2 : 0);
+                if (itm == null || !itm.BoundtoPlayer)
+                {
+                    if (info.Bind == 1) flags |= 4;
+                    else if (info.Bind == 2) flags |= 8;
+                }
+                Out.WriteByte(flags);
 
                 Out.WriteByte(Unks[6]); // dyeable from londo (+ scavangable from RoR ?)
                 Out.WriteByte(Unks[7]); // 0 from londo

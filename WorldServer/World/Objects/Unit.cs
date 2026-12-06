@@ -397,7 +397,7 @@ namespace WorldServer.World.Objects
         public long NextHpRegen;
  
         public uint TotalHealth => MaxHealth + BonusHealth;
-        public byte PctHealth => (byte)((Health * 100) / (TotalHealth == 0 ? 1 : TotalHealth));
+        public byte PctHealth => (byte)((Health * 100UL) / (TotalHealth == 0 ? 1 : TotalHealth));
 
         public bool IsDead => Health <= 0;
 
@@ -533,8 +533,7 @@ namespace WorldServer.World.Objects
             PacketOut Out = new PacketOut((byte)Opcodes.F_HIT_PLAYER, 12);
             Out.WriteUInt16(casterId);
             Out.WriteUInt16(Oid);
-            Out.WriteUInt16(0);
-            Out.WriteUInt16((ushort)_health);
+            Out.WriteUInt32(_health);
             Out.WriteByte(PctHealth);
             Out.Fill(0, 3);
 

@@ -25,7 +25,32 @@ namespace Common
         [DataElement(AllowDbNull = false)]
         public byte PQType { get; set; }
 
-        [DataElement(AllowDbNull = false)]
+        [PrimaryKey]
         public uint PQEntry { get; set; }
+
+        // A nonzero amount is the cash choice for this specific reward roll.
+        [DataElement(AllowDbNull = false)]
+        public ushort BagMoney { get; set; }
+
+        [DataElement(AllowDbNull = false)]
+        public byte CraftingProfile { get; set; }
+
+        // A second selectable item on the same roll (sniff_h22m41 frame 35039).
+        [DataElement(AllowDbNull = false)]
+        public uint AdditionalItemID { get; set; }
+
+        public bool MatchesQuest(PQuest_Info quest)
+        {
+            if (PQEntry != 0 && Chapter == 0 && PQTier == 0)
+                return quest.Entry == PQEntry;
+
+            if (quest.Chapter == 0 && (quest.ZoneId == 60 || quest.ZoneId == 160))
+            {
+                if (PQEntry != 0) return PQEntry == quest.Entry;
+                if (PQTier != 0) return PQTier == quest.PQTier;
+                return Chapter == 0;
+            }
+            return Chapter == quest.Chapter || PQTier == quest.PQTier || PQEntry == quest.Entry;
+        }
     }
 }

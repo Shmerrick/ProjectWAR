@@ -788,6 +788,9 @@ namespace WorldServer.World.Interfaces
             if (CurrentWaypoint != null)
                 return false;
 
+            if (CurrentWaypointType == Waypoint.StartToEnd && CurrentWaypointID >= Waypoints.Count - 1)
+                return false;
+
             if (Tick <= NextAllowedMovementTime)
                 return false;
 

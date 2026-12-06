@@ -77,7 +77,8 @@ namespace WorldServer.World.Map
                 Region.CreateCreature(spawn);
 
             foreach (GameObject_spawn spawn in Spawns.GameObjectSpawns)
-                Region.CreateGameObject(spawn);
+                if (Region.InstanceObjectSpawnIds?.Contains(spawn.Guid) != true)
+                    Region.CreateGameObject(spawn);
 
             foreach (Chapter_Info spawn in Spawns.ChapterSpawns)
                 Region.CreateChapter(spawn);

@@ -1,6 +1,7 @@
 ﻿using FrameWork;
 using GameData;
 using WorldServer.World.Objects;
+using WorldServer.World.Objects.PublicQuests;
 
 namespace WorldServer.World.Interfaces
 {
@@ -258,14 +259,20 @@ namespace WorldServer.World.Interfaces
             if (attacker == null || victim == null)
                 return false;
 
-            if (victim is GameObject && victim.GetGameObject().IsAttackable == 0)
-                return false;
+            if (victim is GameObject gameObject)
+            {
+                if (gameObject.IsAttackable == 0 || victim.Realm == attacker.Realm)
+                    return false;
 
-            if (victim is GameObject && (victim.Realm == Realms.REALMS_REALM_NEUTRAL || victim.Realm == attacker.Realm))
-                return false;
+                // Gunbad frame 36074 marks the neutral Nursery Slime as attackable.
+                var questObject = gameObject as PQuestGameObject;
+                if (victim.Realm == Realms.REALMS_REALM_NEUTRAL &&
+                    questObject?.Objective?.Objective?.Type != (byte)Common.Objective_Type.QUEST_KILL_GO)
+                    return false;
 
-            if (victim is GameObject && attacker is Creature && !(attacker is Pet) && !(attacker is Siege))
-                return false;
+                if (attacker is Creature && !(attacker is Pet) && !(attacker is Siege))
+                    return false;
+            }
 
             if (attacker.IsDisposed || victim.IsDisposed)
                 return false;

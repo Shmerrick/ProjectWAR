@@ -1905,6 +1905,11 @@ namespace WorldServer.World.Interfaces
 
         public ItemResult CreateItem(Item_Info info, ushort count, List<Talisman> talismans, ushort PrimaryDye, ushort SecondaryDye, bool boundToPlayer, ushort bagSlot = 0, bool overflow = false)
         {
+            return CreateItem(info, count, talismans, PrimaryDye, SecondaryDye, boundToPlayer, bagSlot, overflow, null);
+        }
+
+        internal ItemResult CreateItem(Item_Info info, ushort count, List<Talisman> talismans, ushort PrimaryDye, ushort SecondaryDye, bool boundToPlayer, ushort bagSlot, bool overflow, Action onCreated)
+        {
             if (info == null)
                 return ItemResult.RESULT_ITEMID_INVALID;
 
@@ -1997,19 +2002,15 @@ namespace WorldServer.World.Interfaces
                     count -= ToAdd;
 
                     Item itm = new Item(_Owner);
-                    if (!itm.Load(info, freeSlot, ToAdd))
+                    if (!itm.Load(info, freeSlot, ToAdd, talismans, PrimaryDye, SecondaryDye, boundToPlayer))
                         return ItemResult.RESULT_ITEMID_INVALID;
-
-                    itm.CharSaveInfo._Talismans = talismans;
-                    itm.CharSaveInfo.PrimaryDye = PrimaryDye;
-                    itm.CharSaveInfo.SecondaryDye = SecondaryDye;
-                    itm.CharSaveInfo.BoundtoPlayer = boundToPlayer;
 
                     //Log.info("ItemsInterface", "New Item ToAdd : " + ToAdd + ",count=" + count);
                     Items[freeSlot] = itm;
                     _toSend.Add(freeSlot);
                 }
 
+                onCreated?.Invoke();
                 _playerOwner?.QtsInterface.HandleEvent(Objective_Type.QUEST_GET_ITEM, info.Entry, count);
 
                 SendItemsInSlots(_playerOwner, _toSend);
@@ -3767,7 +3768,8 @@ namespace WorldServer.World.Interfaces
         public List<KeyValuePair<uint, byte>> GetBagCraftingItems(ushort Craftingtype)
         {
             List<KeyValuePair<uint, byte>> items = new List<KeyValuePair<uint, byte>>();
-            var results = from pqitems in PQuestService._PQLoot_Crafting where (pqitems.PQCraftingBag_ID == Craftingtype) select pqitems;
+            var results = PQuestService._PQLoot_Crafting.Where(row => row.PQCraftingBag_ID == Craftingtype)
+                .OrderBy(row => row.ChoiceIndex);
 
             foreach (PQuest_Loot_Crafting crafts in results)
                 items.Add(new KeyValuePair<uint, byte>(crafts.ItemID, crafts.Count));

@@ -1264,7 +1264,7 @@ namespace WorldServer.World.Objects
                 if (creditedQuests == null)
                     creditedQuests = new HashSet<PublicQuest>();
                 quest.HandleEvent(player, Objective_Type.QUEST_KILL_MOB, Spawn.Entry, creditedQuests.Add(quest) ? 1 : 0,
-                    (ushort)(100 * damageFactor * rankMod));
+                    (ushort)(100 * damageFactor * rankMod), null, Spawn);
             }
         }
 

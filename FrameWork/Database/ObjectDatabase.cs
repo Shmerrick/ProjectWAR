@@ -245,6 +245,19 @@ namespace FrameWork
             return false;
         }
 
+        // For a newly constructed row whose caller must confirm the insert before replying.
+        // The database assigns auto-increment keys; reload by a unique key when the ID is needed.
+        public bool InsertNewObjectNow(DataObject dataObject)
+        {
+            lock (_operations)
+            {
+                if (!dataObject.AllowAdd || dataObject.IsValid || dataObject.IsDeleted)
+                    return false;
+                dataObject.AllowAdd = false;
+            }
+            return AddObjectImpl(dataObject);
+        }
+
         public void SaveObject(DataObject dataObject)
         {
             if (dataObject.Dirty)

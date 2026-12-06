@@ -11,7 +11,9 @@ existing binaries. Passing is not in-client acceptance.
 malformed row or a status it cannot place. `-Status Retest` lists the fixes awaiting the client.
 `docs/PLAYTEST_CHECKLIST.md` groups them into play sessions.
 
-Latest measured results and limits: [October 29 analysis](../../docs/handoffs/2026-10-29-project-analysis.md),
+The December 6 dungeon checks cover all 19 implemented public quests on both realms. Blood Stomp checks its scheduled deadline, player control and both outgoing effect transitions. The reward checks exercise five capture-backed Gunbad menus and reject item ID zero in an unconfigured crest tier. See the [dungeon checkpoint](../../docs/DUNGEON_DIFFICULTY.md#normal-progression-checkpoint).
+
+Earlier measured results and limits: [October 29 analysis](../../docs/handoffs/2026-10-29-project-analysis.md),
 following the [September 24 audit](../../docs/handoffs/2026-09-24-repository-audit.md).
 The PowerShell database audits use `Use-BuildAssemblies.ps1` to resolve staged
 dependencies under Windows PowerShell 5.1 as well as PowerShell 7. Its resolver is
@@ -56,6 +58,10 @@ type bindings, and the 27 ability, Tome and buff rows. Included are the values r
 off the live client's own Greenskin fragment tooltip (2 / 3 / 5). SELECT-only.
 
 For the normal Gunbad/Bastion completion gate and planned custom difficulty work:
+
+The portal replay in `Test-PublicQuestData.ps1` checks both realms using the Release database, instance selection, region queues, client statics requests and the boss exit object's interaction handler. The [route table](../../docs/DUNGEON_DIFFICULTY.md#normal-gunbad-portal-replay) identifies the official frames and the remaining client checks.
+
+`(./tools/validation/Get-DungeonReadiness.ps1).EmptyNurseryEquipmentPools` lists each bag colour without a matching equipment row for the career-line-1 Nursery test characters. Use the adjacent `EmptyNurseryEquipmentPoolsByCareer` result to inspect all character-creation careers. This query covers all five colours on each run. The PublicQuestData regression generates both career-15 Lesser bags and compares their menus against `INSTANCE_GUNBAD_PART1` frames 306736 and 322168. It also checks the three recorded career-23 menus, including both gear choices on the Shadowweb Greater roll. Its Shadowweb replay fights through both stages for both realms with reversed objective input order (BUG-241). Its Mad Mixas replay checks real kills, Verboom’s one-way movement, the death announcement, both stage announcements, the two Herald fire creation and death packets, and cleanup after an interrupted encounter (BUG-242–243). For the Herald it invokes the four control commands against the live encounter object and checks the ability ID and immune result on the outgoing packet for both ability tables (BUG-246). The ordinary chest regression rolls random bags and checks that the winners can see them. Both realms now take the implemented stages of all 19 dungeon public quests through combat death or channel handling. Arena Challenges credits its parent, and each of the 18 standalone completions checks one chest and the realm-specific influence balance.
 
 ```powershell
 ./tools/validation/Get-DungeonReadiness.ps1 | ConvertTo-Json -Depth 5
@@ -241,7 +247,9 @@ database with the same fixture rules (reserved character ID 4294967295, refused 
 removed in `finally`). It inserts an item and a value row through the real ORM, lowers the
 stack and the money without any player autosave, and requires both changes to reach the
 database on the next persistence pass -- the property that stops a crash from keeping both
-sides of a transfer. Expect about 10 seconds: the persistence thread wakes every 5.
+sides of a transfer. It also checks bag redemption and mail delivery. A Gunbad zone 65
+login uses the Release capital terrain, persists the recovered position, then loads it
+from SQL for a second login. Allow roughly 35 seconds for the persistence passes.
 
 
 ```powershell

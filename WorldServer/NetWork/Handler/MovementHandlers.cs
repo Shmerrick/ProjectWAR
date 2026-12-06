@@ -196,6 +196,17 @@ namespace WorldServer.NetWork.Handler
                 return;
             }
 
+            // INSTANCE_GUNBAD_PART1, frames 257961 and 257970-71. The
+            // associated quest is unnamed in the refusal (BUG-239).
+            const uint gunbadSquigBossEntrance = 62915880;
+            if (destinationId == gunbadSquigBossEntrance && cclient.Plr.Level < 19)
+            {
+                cclient.Plr.SendClientMessage("You must be rank 19 or higher to enter the Squig Boss lair.",
+                    ChatLogFilters.CHATLOGFILTERS_USER_ERROR);
+                SendJumpFailed(cclient.Plr);
+                return;
+            }
+
             if (Jump.Type == 1 && cclient.Plr.WorldGroup == null)
             {
                 cclient.Plr.SendClientMessage("You must be a member of a group in order to use this portal." + destinationId);
@@ -764,7 +775,7 @@ namespace WorldServer.NetWork.Handler
             ushort OffY = packet.GetUint16();
 
             //cclient.Plr.DebugMessage("DUMP_STATICS : OFFSETS "+OffX+", "+OffY);
-            cclient.Plr.SetOffset(OffX, OffY);
+            cclient.Plr.SetClientCellOffset(OffX, OffY);
 
             if (!cclient.Plr.IsActive)
                 cclient.Plr.IsActive = true;

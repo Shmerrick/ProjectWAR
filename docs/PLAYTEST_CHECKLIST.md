@@ -139,12 +139,13 @@ Use `.modify level 30`, `.invincible` and `.teleport entry 60`.
 
 1. [ ] Ordinary creatures in Gunbad should con at ranks 21–33, not 40–42. **BUG-064**
 2. [ ] Run the Squig Nursery public quest (514) to the end:
-   - The Nursery Slimes can be broken.
-   - Foul Mouf da 'ungry appears.
-   - Deathspewin' Squigs count toward "Monstrous Squigs".
-   - The squigs respawn quickly enough to reach 50.
+   - Kill 15 monstrous squigs and 30 small squigs. Check Deathspewin' Squigs credit the monstrous objective.
+   - Break ten Nursery Slimes using normal combat. Check the 20-minute stage timer.
+   - Check that Foul Mouf da 'ungry appears at Stage III with a ten-minute timer. Kill him and loot the chest.
 
-   **BUG-070, BUG-071, BUG-102**
+   **BUG-070, BUG-071, BUG-102, BUG-223**. Retail reference: `INSTANCE_GUNBAD_PART1`, frames 38968–64520.
+   - In Mad Mixas (515), confirm Warriors, Haruspexes, Arbalests and Bone Giants advance the undead row. Redeye Mixas advance their own row. Check the ten-minute timers on Verboom and the Herald. See BUG-225 for the outstanding runner event.
+   - In Redeye Nightmare (181), count 50 undead, then kill Arathremia during the 12-minute stage. Verify the chest opens for a winner and the public quest restarts after three minutes. (BUG-227, BUG-228)
 3. [ ] While doing that, the public quest window should advance on every kill, also with a second
    quest attached. At completion it should clear and not leave a stale stage on screen.
    **BUG-056, BUG-106, BUG-109**
@@ -158,6 +159,10 @@ Use `.modify level 30`, `.invincible` and `.teleport entry 60`.
    select. **BUG-094**
 
 ## Session 5: Bastion Stair, Tomb of the Vulture Lord, Warpblade Tunnels and Land of the Dead, about 45 minutes
+
+- [ ] Start Trail of Carnage and kill twelve Bloodherd beastmen. Complete the three arena waves. Check that Grakhaz counts toward the five in the second wave, that joining mid-wave shows current progress, and that killing Krakthar opens Stage II. (BUG-222)
+- [ ] In The Brass Legion, channel the lower Khornite Altar eight times. Watch one Sigil Stone disappear after each completed channel. At Stage IV the upper ring should appear. At Stage V repeat at the upper altar and check that the eighth channel summons Zekaraz. Interrupt one channel and verify its stone remains. (BUG-224)
+- [ ] During Trail of Carnage Stage II, kill the three Ragekeepers in different caves. Each kill should light its own path. After the third, enter the central chamber and check the floor pattern while the Bloodbeast stage is active. Re-enter visibility range and check that the flames are still present. (BUG-221)
 
 1. [ ] As Destruction, walk into the Bastion Stair entrance in the Chaos Wastes. You should land in
    the entrance hall, not the Inevitable City. **BUG-062**
@@ -181,6 +186,8 @@ Use `.modify level 30`, `.invincible` and `.teleport entry 60`.
 
 ## Not testable by playing
 
+- **BUG-150** — In the toolkit bot editor's API mode, find an item with model 8334.
+  Its search result and equipped slot should display the intelligence talisman icon.
 - **BUG-203**: expired mail being returned rather than destroyed at boot. Reproducing it needs mail
   to expire while its recipient stays offline across two restarts, which is not practical by hand.
   It needs an automated check.

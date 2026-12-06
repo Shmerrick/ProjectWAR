@@ -22,7 +22,7 @@ namespace ServerLauncher
 
         private static readonly TimeSpan DependencyReadyTimeout = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan ServiceReadyTimeout = TimeSpan.FromSeconds(30);
-        private static readonly TimeSpan WorldServerStableTimeout = TimeSpan.FromSeconds(15);
+        private static readonly TimeSpan WorldServerReadyTimeout = TimeSpan.FromMinutes(3);
         private static readonly TimeSpan AccountCacherWarmupWindow = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan StabilityWindow = TimeSpan.FromSeconds(2);
         private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
@@ -235,12 +235,23 @@ namespace ServerLauncher
 
                 Process worldProcess = EnsureTrackedProcess("WorldServer", "WorldServer.exe", () => WorldServer, process => WorldServer = process);
 
-                UpdateStatus($"Waiting for WorldServer to stabilize ({WorldServerStableTimeout.TotalSeconds:0}s)...");
-                bool stable = await WaitForProcessStabilityAsync(worldProcess, WorldServerStableTimeout, cancellationToken);
-                if (stable)
-                    UpdateStatus("WorldServer is running.");
-
-                return stable ? null : "WorldServer exited before completing its startup stabilization window.";
+                UpdateStatus("Waiting for WorldServer to finish loading the realm...");
+                string readyEvent = @"Local\ProjectWAR.WorldReady." + worldProcess.Id;
+                var timer = Stopwatch.StartNew();
+                while (timer.Elapsed < WorldServerReadyTimeout)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!IsProcessRunning(worldProcess))
+                        return "WorldServer exited during startup. See its log in the logs folder.";
+                    if (EventWaitHandle.TryOpenExisting(readyEvent, out EventWaitHandle ready))
+                    {
+                        using (ready)
+                            if (ready.WaitOne(0))
+                                return null;
+                    }
+                    await Task.Delay(PollInterval, cancellationToken);
+                }
+                return "WorldServer is still starting or stalled. See its log in the logs folder.";
             }
             catch (Exception ex) when (!(ex is OperationCanceledException))
             {

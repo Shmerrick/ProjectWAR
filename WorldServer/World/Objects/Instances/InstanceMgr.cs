@@ -444,7 +444,7 @@ namespace WorldServer.World.Objects.Instances
                     return false;
                 }
 
-                if (maxplayers == 0 || inst.Players.Count < maxplayers)
+                if (maxplayers == 0 || inst.Players.Count < maxplayers || inst.Players.Contains(player))
                 {
                     if (Jump != null && Jump.ZoneID == 179)
                         ((TOTVL)inst).AddPlayer(player, Jump);

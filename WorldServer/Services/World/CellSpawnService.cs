@@ -4,6 +4,7 @@ using FrameWork;
 using System;
 using System.Collections.Generic;
 using WorldServer.World.Map;
+using WorldServer.World.Objects.PublicQuests;
 using WorldServer.World.Positions;
 
 namespace WorldServer.Services.World
@@ -106,6 +107,12 @@ namespace WorldServer.Services.World
                 {
                     Spawn = Kp.Value;
                     Spawn.Proto = GameObjectService.GetGameObjectProto(Spawn.Entry);
+                    if (TrailOfCarnageFire.IsLegacyPlacement(Spawn))
+                        continue;
+                    if (Spawn.ZoneId == 160 && Spawn.Entry == 100534 &&
+                        ((Spawn.Guid >= 260328 && Spawn.Guid <= 260335) ||
+                         (Spawn.Guid >= 2068014 && Spawn.Guid <= 2068021)))
+                        continue; // The Brass Legion now owns both Sigil Stone rings.
 
                     if (Spawn.Proto == null && GameObjectService.ShouldCreateRuntimeDoorProto(Spawn))
                         Spawn.Proto = GameObjectService.GetOrCreateRuntimeDoorProto(Spawn);

@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FrameWork;
 using GameData;
 using NLog;
@@ -140,6 +140,17 @@ namespace WorldServer.Managers
                 return GetRealmSafeFallback(realm, $"zone {zoneId}");
             }
 
+            // The client keeps influence area 31 active throughout Gunbad. Its one
+            // entrance respawn cannot represent the nearby checkpoints in patch 1.3.0.
+            if (zoneId == 60 && (player.CurrentArea == null || player.CurrentArea.AreaId == 31) &&
+                player.CurrentKeep == null && player.ScnInterface.Scenario == null &&
+                (player.QtsInterface.PublicQuest?.Info.RespawnID ?? 0) == 0)
+            {
+                var checkpoint = GetNearestGunbadCheckpoint(zoneId, realm, player);
+                if (checkpoint != null)
+                    return new SpawnPoint(checkpoint);
+            }
+
             if (player.CurrentArea != null)
             {
                 // If player is in a Public Quest
@@ -249,6 +260,32 @@ namespace WorldServer.Managers
             return GetRealmSafeFallback(realm, $"zone {zoneId}");
         }
 
+        private static Zone_Respawn GetNearestGunbadCheckpoint(ushort zoneId, byte realm, Player player)
+        {
+            var checkpoints = ZoneService.GetZoneRespawns(zoneId);
+            if (checkpoints == null)
+                return null;
+
+            Zone_Respawn nearest = null;
+            long bestDistance = long.MaxValue;
+            foreach (var row in checkpoints)
+            {
+                // The four boss lairs have separate coordinate origins.
+                if (row.Realm != realm || (row.InZoneID != 0 && row.InZoneID != zoneId))
+                    continue;
+                long dx = (long)player.X - row.PinX;
+                long dy = (long)player.Y - row.PinY;
+                long dz = (long)player.Z - row.PinZ;
+                long distance = dx * dx + dy * dy + dz * dz;
+                if (distance < bestDistance)
+                {
+                    nearest = row;
+                    bestDistance = distance;
+                }
+            }
+            return nearest;
+        }
+
         public static Zone_jump GetDungeonLoginDestination(ushort dungeonZoneId, byte realm)
         {
             if (realm != (byte)Realms.REALMS_REALM_ORDER && realm != (byte)Realms.REALMS_REALM_DESTRUCTION)
@@ -267,7 +304,9 @@ namespace WorldServer.Managers
             // Reuse configured realm respawns; never synthesize an exit or resolve jump 0.
             ushort capitalZoneId = realm == (byte)Realms.REALMS_REALM_DESTRUCTION ? (ushort)161 : (ushort)162;
             Zone_Respawn respawn = ZoneService.GetZoneRespawn(capitalZoneId, realm);
-            if (respawn == null || respawn.Realm != realm)
+            if (respawn == null || respawn.Realm != realm ||
+                (respawn.InZoneID != 0 && respawn.InZoneID != capitalZoneId) ||
+                ZoneService.GetZone_Info(capitalZoneId) == null)
                 return null;
 
             SpawnPoint capital = new SpawnPoint(respawn);
@@ -1402,6 +1441,9 @@ namespace WorldServer.Managers
                     }
                 }
 
+                // The three arena waves run inside the owning realm's Trail of Carnage.
+                if (info.ZoneId == 160 && info.Entry == 501)
+                    continue;
                 if (keepPQuestIds.Contains(pair.Key))
                 {
                     keepOwnedPQuestCount++;

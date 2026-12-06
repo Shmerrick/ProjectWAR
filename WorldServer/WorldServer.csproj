@@ -313,6 +313,9 @@
   <ItemGroup>
     <Compile Include="API\ApiPacket.cs" />
     <Compile Include="API\BotEditorHttpServer.cs" />
+    <Compile Include="..\ClientDataMatrix\Services\DdsImage.cs">
+      <Link>API\DdsImage.cs</Link>
+    </Compile>
     <Compile Include="API\CircularBuffer.cs" />
     <Compile Include="API\Client.cs" />
     <Compile Include="API\Opcodes.cs" />
@@ -729,6 +732,7 @@
     <Compile Include="World\Objects\PublicQuests\PQuestGameObject.cs" />
     <Compile Include="World\Objects\PublicQuests\PQuestObjective.cs" />
     <Compile Include="World\Objects\PublicQuests\PQuestStage.cs" />
+    <Compile Include="World\Objects\PublicQuests\TrailOfCarnageFire.cs" />
     <Compile Include="World\Objects\RvRStructure.cs" />
     <Compile Include="World\Objects\Siege.cs" />
     <Compile Include="World\Objects\ScenarioGroupsHandler.cs" />

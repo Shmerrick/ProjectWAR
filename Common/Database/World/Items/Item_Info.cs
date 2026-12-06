@@ -107,6 +107,10 @@ namespace Common
         /// </summary>
         public uint TalismanDuration { get { return _talismanDuration; } }
 
+        // Some crafting materials list zero-valued stats on the wire. Keep these
+        // separate from gameplay bonuses and auction stat matching.
+        public List<byte> ZeroStatTypes { get; private set; }
+
         [DataElement()]
         public string Stats
         {
@@ -115,12 +119,16 @@ namespace Common
                 string st = "";
                 foreach (KeyValuePair<byte, ushort> stat in _Stats)
                     st += stat.Key + ":" + stat.Value + ";";
+                if (ZeroStatTypes != null)
+                    foreach (byte stat in ZeroStatTypes)
+                        st += stat + ":0;";
 
                 return st;
             }
             set
             {
                 string[] st = value.Split(';');
+                ZeroStatTypes = null;
                 byte type;
                 ushort Value;
                 ushort lastValue;
@@ -137,8 +145,14 @@ namespace Common
                             type = byte.Parse(val[0]);
                             Value = ushort.Parse(val[1]);
 
-                            if (type <= 0 || Value <= 0)
+                            if (type == 0)
                                 continue;
+                            if (Value == 0)
+                            {
+                                if (ZeroStatTypes == null) ZeroStatTypes = new List<byte>();
+                                if (!ZeroStatTypes.Contains(type)) ZeroStatTypes.Add(type);
+                                continue;
+                            }
 
                             lastValue = 0;
 

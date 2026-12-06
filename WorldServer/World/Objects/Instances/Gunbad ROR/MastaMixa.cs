@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using WorldServer.World.Abilities;
 using WorldServer.World.Abilities.Buffs;
@@ -98,7 +98,8 @@ namespace WorldServer.World.Objects.Instances.Gunbad
             Obj.EvtInterface.RemoveEvent(SpawnAdds);
             Obj.EvtInterface.RemoveEvent(CastFistOfGork); 
 
-            CreateExitPortal(spawnWorldX, spawnWorldY, spawnWorldZ, Obj.Heading);
+            // sniff_h22m41 F_CREATE_STATIC frame 10511, converted to zone pins.
+            CreateExitPortal(27147, 44404, 26301, 1558);
         }
 
         public void SpawnDaStaff()

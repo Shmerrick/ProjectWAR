@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using Common;
 using WorldServer.Services.World;
@@ -132,7 +132,8 @@ namespace WorldServer.World.Objects.Instances.Gunbad
             addList = new List<Creature>();
             goList = new List<GameObject>();
 
-            CreateExitPortal(spawnWorldX, spawnWorldY, spawnWorldZ, Obj.Heading);
+            // sniff_h22m41 F_CREATE_STATIC frame 38960, converted to zone pins.
+            CreateExitPortal(29259, 38449, 19214, 3754);
         }
 
         public bool CheckHP(Object Obj, object instigator)

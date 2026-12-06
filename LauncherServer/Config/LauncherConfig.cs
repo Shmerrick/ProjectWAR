@@ -1,4 +1,4 @@
-﻿using AuthenticationServer.Server;
+using AuthenticationServer.Server;
 using FrameWork;
 
 namespace AuthenticationServer.Config
@@ -6,7 +6,7 @@ namespace AuthenticationServer.Config
     [aConfigAttributes("Configs/Launcher.xml")]
     public class LauncherConfig : aConfig
     {
-        public int LauncherServerPort = 8000;
+        public int LauncherServerPort = 18000;
         public int Version = 1;
         public string Message = "Invalid launcher version.";
         public bool SeverOnConnect = true;

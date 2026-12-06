@@ -7,6 +7,7 @@ namespace FrameWork
     public interface IObjectDatabase
     {
         bool AddObject(DataObject dataObject);
+        bool InsertNewObjectNow(DataObject dataObject);
         void ForceSave();
         void SaveObject(DataObject dataObject);
         long GetMaxColValue<TObject>(string column) where TObject : DataObject;

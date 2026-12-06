@@ -149,7 +149,7 @@ namespace WorldServer
 
             _timer = new Timer(AuctionHouse.CheckAuctionExpiry, null, new TimeSpan(0, 12, 0, 0), new TimeSpan(0, 24, 0, 0));
 
-            WorldMgr.Database = DBManager.Start(Config.WorldDatabase.Total(), Config.CharacterDatabase.ConnectionType, "World", Config.WorldDatabase.Database);
+            WorldMgr.Database = DBManager.Start(Config.WorldDatabase.Total(), Config.WorldDatabase.ConnectionType, "World", Config.WorldDatabase.Database);
             if (WorldMgr.Database == null)
                 ConsoleMgr.WaitAndExit(2000);
 
@@ -258,14 +258,18 @@ namespace WorldServer
                 }
             }
 
-            if (Environment.UserInteractive)
+            // ServerLauncher waits for this process's event before reporting startup complete.
+            using (var ready = new EventWaitHandle(true, EventResetMode.ManualReset,
+                @"Local\ProjectWAR.WorldReady." + System.Diagnostics.Process.GetCurrentProcess().Id))
             {
-                ConsoleMgr.Start();
-            }
-            else
-            {
-                Log.Info("Program", "Running in non-interactive mode, blocking with ManualResetEvent");
-                new System.Threading.ManualResetEvent(false).WaitOne();
+                if (Environment.UserInteractive)
+                    ConsoleMgr.Start();
+                else
+                {
+                    Log.Info("Program", "Running in non-interactive mode");
+                    using (var shutdown = new ManualResetEvent(false))
+                        shutdown.WaitOne();
+                }
             }
         }
 
