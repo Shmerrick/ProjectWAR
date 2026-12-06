@@ -89,10 +89,39 @@ internal static partial class PublicQuestDataChecks
             CheckTrailOfCarnage(connection);
             CheckNormalFinales(connection);
             CheckGunbadBagChoices(connection);
+            CheckDungeonEquipmentCoverage(connection);
             CheckGunbadPortals(connection);
             CheckDungeonColdLogins(connection);
         }
         Console.WriteLine("Headless checks use Release world data and in-process player actions. Rendering, pathfinding and network transport require separate coverage.");
+    }
+
+    private static void CheckDungeonEquipmentCoverage(MySqlConnection connection)
+    {
+        var missing = new HashSet<string>();
+        string line;
+        while ((line = Console.ReadLine()) != null)
+            if (!missing.Add(line)) throw new Exception("Duplicate equipment pool in readiness report: " + line);
+        var quests = Read<PQuest_Info>(connection, "SELECT * FROM pquest_info WHERE ZoneId IN (60,160) AND Entry<>501");
+        var rewards = Read<PQuest_Loot>(connection, "SELECT * FROM pquest_loot");
+        var careers = new List<int>();
+        using (var query = new MySqlCommand("SELECT DISTINCT CareerLine FROM characterinfo", connection))
+        using (var reader = query.ExecuteReader())
+            while (reader.Read()) careers.Add(Convert.ToInt32(reader[0]));
+        foreach (var quest in quests)
+        {
+            var pool = rewards.Where(r => r.PQType == quest.PQType && r.MatchesQuest(quest)).ToList();
+            foreach (int career in careers)
+            for (int bag = 1; bag <= 5; bag++)
+            {
+                string key = quest.Entry + "/" + career + "/" + bag;
+                bool hasEquipment = pool.Any(r => r.Bag == bag && (r.Career & (1 << (career - 1))) != 0);
+                if (hasEquipment == missing.Remove(key))
+                    throw new Exception("Readiness report disagrees with chest eligibility: " + key);
+            }
+        }
+        if (missing.Count != 0) throw new Exception("Readiness report includes an unexpected quest, career or bag");
+        Console.WriteLine("PASS: Dungeon readiness matches runtime eligibility for " + quests.Count * careers.Count * 5 + " equipment pools.");
     }
 
     private static void CheckGunbadBagChoices(MySqlConnection connection)

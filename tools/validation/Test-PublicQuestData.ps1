@@ -10,7 +10,8 @@ try {
         "/reference:$BuildRoot/BehaviourTree.dll" /reference:System.Data.dll /reference:System.Xml.dll /reference:System.Core.dll `
         (Join-Path $PSScriptRoot 'PublicQuestDataChecks.cs') (Join-Path $PSScriptRoot 'DungeonPortalChecks.cs')
     if ($LASTEXITCODE -ne 0) { throw 'PQ data check compilation failed.' }
-    & $output
+    $audit = & (Join-Path $PSScriptRoot 'Get-DungeonReadiness.ps1') -BuildRoot $BuildRoot
+    @($audit.EmptyDungeonEquipmentPoolsByCareer | ForEach-Object { "$($_.Quest)/$($_.CareerLine)/$($_.Bag)" }) | & $output
     if ($LASTEXITCODE -ne 0) { throw 'PQ data checks failed.' }
 } finally {
     if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output }

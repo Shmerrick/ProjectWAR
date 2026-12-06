@@ -18,6 +18,10 @@ The Release headless suite now advances the implemented stages of all nine Gunba
 
 For each of the eighteen completions, the suite checks the participant’s influence balance, the realm-specific track in every outgoing influence update, and the final packet balance against the character’s in-memory balance. The track IDs come from client `maps/zone060/influenceids.csv` and `maps/zone160/influenceids.csv`. The fixtures have no spatial area record and position the attacker next to each target. This covers quest progression under lethal damage. Travel, combat difficulty, missing encounter mechanics and relog persistence require separate tests.
 
+### Equipment coverage
+
+The December 6 Release inventory checks every standalone quest against 24 character-creation careers and five bag colours. For each dungeon that gives 1,080 quest/career/colour combinations. All 1,080 Bastion combinations have at least one matching equipment row. Gunbad has 327 populated combinations and 753 empty ones. The audit checks candidate rows under the server's eligibility rules. Drop frequency, item accuracy and which colours a given encounter actually awards require independent evidence. Arena Challenges credits its parent and has no chest of its own.
+
 ### Bastion Stair portal and boss replay
 
 Migration 30 restores all eight wing landings from `bastion_stairs.txt.gz`. The entry/return initialization frames are 16866/18276 for Thar'lgnan, 47377/49052 for Lord Slaurith, 71533/72934 for Kaarn and 73825/77046 for Var'Ithrok. In the named Left Wing **Zone at Entrance and PQ Rise of Carnage** recording, frames 358/1197 establish the Chaos Wastes exit and Stair entrance. The exit shares an existing destination, so the migration retains the coordinate lookup index and keys each jump by its own ID.

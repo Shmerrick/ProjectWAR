@@ -13,6 +13,8 @@ malformed row or a status it cannot place. `-Status Retest` lists the fixes awai
 
 The December 6 dungeon checks cover all 19 implemented public quests on both realms. Blood Stomp checks its scheduled deadline, player control and both outgoing effect transitions. The reward checks exercise five capture-backed Gunbad menus and reject item ID zero in an unconfigured crest tier. See the [dungeon checkpoint](../../docs/DUNGEON_DIFFICULTY.md#normal-progression-checkpoint).
 
+`Get-DungeonReadiness.ps1` returns the missing quest, career and bag keys in `EmptyDungeonEquipmentPoolsByCareer`. `Test-PublicQuestData.ps1` compares this SQL result against the server's equipment selector for all 2,160 combinations.
+
 Earlier measured results and limits: [October 29 analysis](../../docs/handoffs/2026-10-29-project-analysis.md),
 following the [September 24 audit](../../docs/handoffs/2026-09-24-repository-audit.md).
 The PowerShell database audits use `Use-BuildAssemblies.ps1` to resolve staged

@@ -4,6 +4,8 @@ For the current completion gate, Release data audit and the user's planned Hard/
 extensions, see [Dungeon difficulty work](DUNGEON_DIFFICULTY.md). The custom modes are not
 implemented; normal Gunbad still needs a complete client retest and the evidence gaps below.
 
+The December 6 Release audit found empty equipment pools in all nine quests. Across the 24 careers, there are 108 empty white, 214 empty Lesser, 215 empty Greater and 216 empty Major combinations. Every Massive combination has at least one candidate. See [equipment coverage](DUNGEON_DIFFICULTY.md#equipment-coverage) for scope and interpretation.
+
 What the live server's Mount Gunbad looked like, measured from the official capture, and what
 this branch had instead. Written 2026-09-05.
 
