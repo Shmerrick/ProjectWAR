@@ -2,9 +2,34 @@
 
 `./tools/validation/Invoke-AllValidation.ps1 -Build` is the single entry point: it builds
 Release/x64 and fails on any warning, then runs every `Test-*.ps1` here in a fresh Windows
-PowerShell process plus `Get-BugTrackerSummary.ps1`, prints a PASS/FAIL table and exits 1 if
+PowerShell process plus `Get-BugTrackerSummary.ps1`, prints each PASS/FAIL result and exits 1 if
 anything failed (logs go to a timestamped folder under `%TEMP%`). Omit `-Build` to test the
 existing binaries. Passing is not in-client acceptance.
+
+## Unattended testing and reports
+
+Run these commands from the checkout with the configured Release MySQL databases available, client exports in their configured locations, and the sister toolkit alongside ProjectWAR. The persistence tests write disposable fixture rows and check that the reserved keys are unused. Use the local testing databases. The runner starts no game client and uses no AI calls.
+
+```powershell
+# Run on demand and keep reports alongside scheduled runs
+$reports = Join-Path $env:LOCALAPPDATA 'ProjectWAR/TestReports'
+./tools/validation/Invoke-AllValidation.ps1 -Build -Suite Dungeons -ReportRoot $reports
+./tools/validation/Invoke-AllValidation.ps1 -Build -ReportRoot $reports
+
+# Install or update a daily task. Times use the computer's local clock.
+./tools/validation/Register-GameTestTask.ps1 -Suite Full -At 19:00
+Get-ScheduledTaskInfo -TaskName ProjectWAR-Full-Tests
+```
+
+The scheduled task builds first, runs under the signed-in user and writes a new directory under `%LOCALAPPDATA%/ProjectWAR/TestReports`. Open the newest directory's `summary.txt` for the result and paths to failing logs. `summary.json` includes exit codes, elapsed time and checkout HEAD. An on-demand run without `-ReportRoot` uses `%TEMP%`. Exit code 0 means every selected check passed. A build failure skips tests and records the reason. Runs under the same account share a lock so they cannot use the same fixture simultaneously. To pause daily runs, use `Disable-ScheduledTask -TaskName ProjectWAR-Full-Tests`.
+
+The Dungeons profile replays public quests, transitions, combat effects and reward claims with headless server objects. It checks client exports and archived placements and exercises database persistence. The Full profile includes those checks and discovers every other `Test-*.ps1` in this directory. Neither profile currently drives the rendered client through login, navigation and complete autonomous lair fights.
+
+## Evaluating the default-branch switch
+
+On December 6 the remote `master` tip was `28e5fb24` and the audited `RESTART` tip was `9280b506`. They have diverged since `1980c873`. Use `git rev-list --left-right --count origin/master...origin/RESTART` after fetching to refresh the comparison. Commit counts cannot identify which legacy features have equivalent implementations.
+
+For a development default, preserve the exact old tip with an archive ref, review the master-only changes still needed, and point contributor instructions and branch rules at the chosen default. For an existing server deployment, rehearse database migration and rollback on a restored copy, then run login, zone transfer, dungeon entry, reward claim and relog against that installation. The Full report covers the configured checkout. A passing report alone does not establish upgrade compatibility or client rendering.
 
 `./tools/validation/Get-BugTrackerSummary.ps1` files every row of
 `docs/INTERNAL_BUG_TRACKER.md` under Open / InProgress / Retest / Resolved / Closed and fails on a
