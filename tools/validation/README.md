@@ -27,9 +27,21 @@ The Dungeons profile replays public quests, transitions, combat effects and rewa
 
 ## Evaluating the default-branch switch
 
-`Test-DatabaseRestore.ps1` checks the three tracked base inputs and the continuous numbered SQL series. It needs MySQL Server 8.0 and 7-Zip on Windows. Use `-MySqlBin` and `-SevenZip` for custom installations. The test starts a fresh server with a unique shared-memory name and TCP disabled, imports the three databases, applies every migration twice, and compares table checksums across the two passes. A synthetic account, character and socketed inventory item must survive the upgrade. The named Bloodsnout placements, Blood Stomp durations and character schema have explicit assertions. This checks clean installation and repeatability. A database from an older deployed server needs its own migration rehearsal from a private backup.
+To test the current checkout against the tracked database dumps, run the following command with the target MySQL binaries and 7-Zip installed.
+
+```powershell
+./tools/validation/Test-DatabaseRestore.ps1 -ValidateGame -MySqlBin 'C:/Program Files/MySQL/MySQL Server 8.4/bin'
+```
+
+This builds a fresh Release in a temporary directory, provisions a restricted game account on the restored databases, and runs the Full suite. The game fixtures connect over a unique Windows shared-memory channel. The temporary build and databases are removed after the run. The timestamped report survives under `%TEMP%` or the supplied `-ReportRoot`. Client and sister-toolkit checks use the usual external files.
+
+For a MySQL upgrade rehearsal, set `-BuildRoot` to a private Release copy configured for the restored instance and `-MySqlBin` to the target server binaries. With an explicit `-BuildRoot`, `-Build` compiles into that directory before running the checks. The restore check records the version from its disposable SQL connection. Verify `SELECT VERSION(), @@port, CURRENT_USER()` separately using the copied service configuration. Run the existing driver first, then repeat with the candidate driver. `PROJECTWAR_LOOPBACK_ONLY=1` binds game TCP listeners to loopback for isolated startup tests.
+
+`Test-DatabaseRestore.ps1` checks the three tracked base inputs and the continuous numbered SQL series. It needs MySQL Server and 7-Zip on Windows. The default path selects MySQL 8.0. Use `-MySqlBin` and `-SevenZip` for custom installations. The test starts a fresh server with a unique shared-memory name and TCP disabled, imports the three databases, applies every migration twice, and compares table checksums across the two passes. A synthetic account, character and socketed inventory item must survive the upgrade. The named Bloodsnout placements, Blood Stomp durations and character schema have explicit assertions. This checks clean installation and repeatability. A database from an older deployed server needs its own migration rehearsal from a private backup.
 
 On December 6, comparison with the configured Release world database found matching table checksums for 161 of 162 tables. Row comparison of `rvr_progression` found differences in `OrderVP` and `DestroVP` for one battlefront. Migration 37 supplies the four character tables and login flag missing from the base restore. Live accounts, character inventories and campaign state belong in the private deployment backup.
+
+On December 7, a private backup of the three deployed databases restored on MySQL 8.4.13 (Windows package 8.4.13.1). SQL counted 11 account tables, 36 character tables and 162 world tables. Using Connector/NET 9.6, AccountCacher and WorldServer started on the isolated instance, and the same synthetic account authenticated twice over local RPC. A separate clean build with Connector/NET 26.10 passed the public quest, archive, client-data and persistence checks against a restore from Git. Candidate-driver service startup against the private backup and a rendered dungeon playthrough remain pending. The deployed database still runs 8.0.45.
 
 On December 6 the remote `master` tip was `28e5fb24` and the audited `RESTART` tip was `9280b506`. They have diverged since `1980c873`. Use `git rev-list --left-right --count origin/master...origin/RESTART` after fetching to refresh the comparison. Commit counts cannot identify which legacy features have equivalent implementations.
 

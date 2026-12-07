@@ -277,7 +277,9 @@ namespace FrameWork
         {
             try
             {
-                Listener = new TcpListener(IPAddress.Any, port);
+                var address = Environment.GetEnvironmentVariable("PROJECTWAR_LOOPBACK_ONLY") == "1"
+                    ? IPAddress.Loopback : IPAddress.Any;
+                Listener = new TcpListener(address, port);
                 Listener.Server.ReceiveBufferSize = BUF_SIZE;
                 Listener.Server.SendBufferSize = BUF_SIZE;
                 Listener.Server.NoDelay = false;

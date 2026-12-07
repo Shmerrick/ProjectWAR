@@ -10,8 +10,8 @@
     <Server>127.0.0.1</Server>
     <Port>3306</Port>
     <Database>war_accounts</Database>
-    <Username>root</Username>
-    <Password>password</Password>
+    <Username>war_runtime</Username>
+    <Password></Password>
     <Custom>Treat Tiny As Boolean=False;SslMode=Disabled;AllowPublicKeyRetrieval=True</Custom>
     <Catalog />
     <IPAddress />

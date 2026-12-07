@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Text;
 using System.Reflection;
 using System.IO;
@@ -11,8 +12,8 @@ namespace FrameWork
         public string Server = "127.0.0.1";
         public string Port = "3306";
         public string Database = "war_%name%";
-        public string Username = "root";
-        public string Password = "password";
+        public string Username = "war_runtime";
+        public string Password = "";
         public string Custom = "Treat Tiny As Boolean=False";
         public string Catalog = "";
         public string IPAddress = "";
@@ -44,10 +45,10 @@ namespace FrameWork
                 if (MultipleActiveResultSets)
                     Result += "MultipleActiveResultSets=" + MultipleActiveResultSets + ";";
             }
-            Result += "User Id=" + Username + ";";
-            Result += "Password=" + Password + ";";
-            Result += Custom;
-            return Result;
+            var connection = new StringBuilder(Result);
+            DbConnectionStringBuilder.AppendKeyValuePair(connection, "User Id", Username);
+            DbConnectionStringBuilder.AppendKeyValuePair(connection, "Password", Password);
+            return connection.Append(';').Append(Custom).ToString();
         }
     }
 
@@ -58,7 +59,7 @@ namespace FrameWork
 
         public static IObjectDatabase Start(string sqlconfig, ConnectionType Type, string databaseName, string schemaName)
         {
-            Log.Debug("IObjectDatabase", databaseName + "->Start " + sqlconfig + "...");
+            Log.Debug("IObjectDatabase", "Starting " + databaseName + " database");
             IObjectDatabase _database = null;
 
             try

@@ -1,6 +1,8 @@
 param(
     [string]$MySqlBin = "$env:ProgramFiles/MySQL/MySQL Server 8.0/bin",
-    [string]$SevenZip = "$env:ProgramFiles/7-Zip/7z.exe"
+    [string]$SevenZip = "$env:ProgramFiles/7-Zip/7z.exe",
+    [switch]$ValidateGame,
+    [string]$ReportRoot = [IO.Path]::GetTempPath()
 )
 # Rebuild a standalone MySQL instance over Windows shared memory. No Release credentials or TCP port.
 $ErrorActionPreference = 'Stop'
@@ -50,6 +52,7 @@ try {
         Start-Sleep -Seconds 1
     }
     if (!$actual -or [IO.Path]::GetFullPath($actual).TrimEnd('\') -ne $data) { throw 'Disposable MySQL identity check failed' }
+    Write-Host ("Restore server version from SQL: " + (Read-Sql 'SELECT VERSION()'))
     Read-Sql 'CREATE DATABASE war_accounts; CREATE DATABASE war_characters; CREATE DATABASE war_world;'
     foreach ($schema in 'war_accounts','war_characters','war_world') {
         $path = if ($schema -eq 'war_world') { Join-Path $root 'war_world.sql' } else { Join-Path $dbDir "$schema.sql" }
@@ -95,6 +98,28 @@ WHERE a.Username='restore_fixture' AND c.Name='RestoreFixture' AND c.FirstConnec
         throw 'Incomplete character schema after migration 37'
     }
     Read-Sql "SELECT table_schema,COUNT(*) FROM information_schema.tables WHERE table_schema IN ('war_accounts','war_characters','war_world') GROUP BY table_schema"
+    if ($ValidateGame) {
+        $build = Join-Path $root 'Release'
+        $configs = [IO.Directory]::CreateDirectory((Join-Path $build 'Configs')).FullName
+        $password = [guid]::NewGuid().ToString('N')
+        Read-Sql "CREATE USER 'war_runtime'@'localhost' IDENTIFIED BY '$password'"
+        foreach ($schema in 'war_accounts','war_characters','war_world') {
+            Read-Sql "GRANT SELECT,INSERT,UPDATE,DELETE ON $schema.* TO 'war_runtime'@'localhost'"
+        }
+        Read-Sql "GRANT CREATE TEMPORARY TABLES ON war_world.* TO 'war_runtime'@'localhost'"
+        foreach ($name in 'World','Account') {
+            [xml]$config = Get-Content -LiteralPath (Join-Path $repo "WorldServer/Configs/LocalDevelopment/$name.xml")
+            foreach ($node in $config.SelectNodes('//*[Username and Password and Custom]')) {
+                $node.Username = 'war_runtime'
+                $node.Password = $password
+                $node.Port = '1'
+                $node.Custom += ";Protocol=SharedMemory;Shared Memory Name=WAR$id"
+            }
+            $config.Save((Join-Path $configs "$name.xml"))
+        }
+        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Invoke-AllValidation.ps1') -Build -BuildRoot $build -MySqlBin $MySqlBin -SevenZip $SevenZip -ReportRoot $ReportRoot
+        if ($LASTEXITCODE) { throw 'Full game validation on the restored databases failed. See the validation report.' }
+    }
     Write-Host 'PASS: tracked database restore and migration replay'
 } finally {
     if ($server -and !$server.HasExited) {

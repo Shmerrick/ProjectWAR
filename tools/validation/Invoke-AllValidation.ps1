@@ -2,6 +2,8 @@ param(
     [string]$BuildRoot = (Join-Path $PSScriptRoot '../../bin/Release'),
     [switch]$Build,
     [string]$MSBuild,
+    [string]$MySqlBin,
+    [string]$SevenZip,
     [ValidateSet('Full', 'Dungeons')]
     [string]$Suite = 'Full',
     [string]$ReportRoot = [IO.Path]::GetTempPath()
@@ -34,7 +36,12 @@ try {
             if (!$MSBuild) { throw 'Could not locate Visual Studio MSBuild. Supply -MSBuild with its full path.' }
         }
         $log = Join-Path $logDir 'build.log'
-        & $MSBuild (Join-Path $repo 'ProjectWAR.sln') /p:Platform=x64 /p:Configuration=Release /t:Build /m /nologo /verbosity:minimal *> $log
+        $outputArgs = @()
+        if ($PSBoundParameters.ContainsKey('BuildRoot')) {
+            $outputDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BuildRoot)
+            $outputArgs = @("/p:OutDir=$outputDirectory/")
+        }
+        & $MSBuild (Join-Path $repo 'ProjectWAR.sln') /p:Platform=x64 /p:Configuration=Release @outputArgs /t:Build /m /nologo /verbosity:minimal *> $log
         if ($LASTEXITCODE -ne 0 -or (Select-String -LiteralPath $log -Pattern ': warning ' -Quiet)) {
             throw "Build failed or produced warnings. See $log"
         }
@@ -55,6 +62,12 @@ try {
         $arguments = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $script.FullName)
         if ((Get-Command $script.FullName).Parameters.ContainsKey('BuildRoot')) {
             $arguments += @('-BuildRoot', $BuildRoot)
+        }
+        if ($MySqlBin -and $script.BaseName -eq 'Test-DatabaseRestore') {
+            $arguments += @('-MySqlBin', $MySqlBin)
+        }
+        if ($SevenZip -and $script.BaseName -eq 'Test-DatabaseRestore') {
+            $arguments += @('-SevenZip', $SevenZip)
         }
         # Windows PowerShell wraps child stderr as error records. Preserve them in the log.
         $ErrorActionPreference = 'Continue'

@@ -29,6 +29,11 @@ internal static class DatabaseNullChecks
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Run()
     {
+        var fixture = new DatabaseInfo { Username = "fixture;user", Password = " a;\"b'c= " };
+        var parsed = new MySqlConnectionStringBuilder(fixture.Total());
+        if (parsed.UserID != fixture.Username || parsed.Password != fixture.Password || parsed.TreatTinyAsBoolean)
+            throw new InvalidOperationException("Runtime connection settings did not preserve credentials or custom options.");
+
         var config = new XmlDocument();
         config.Load(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Configs", "World.xml"));
         XmlNode settings = config.DocumentElement.SelectSingleNode("WorldDatabase");

@@ -129,6 +129,8 @@ Checkpoint: all three databases exist and contain tables.
 
 Run `./tools/validation/Test-DatabaseRestore.ps1` to rehearse a fresh install from the tracked dumps and replay the migrations twice in an isolated MySQL instance. The Full test profile runs this check automatically. A Git branch rename carries these installation files forward. Existing accounts, characters and changes made directly to a running server live in MySQL. For a host move, take a separate private backup of all three databases and verify its restore before switching servers. The Release database includes MyISAM as well as InnoDB tables, so use a consistent backup covering both engines.
 
+Pass `-ValidateGame` to build the checkout and run the full game regression suite against that fresh restore. Select the MySQL installation with `-MySqlBin`. This rehearsal uses shared memory and leaves website and game TCP ports available. See [validation commands](tools/validation/README.md).
+
 ### 3. Build the solution
 
 1. Open `ProjectWAR.sln` in Visual Studio.
@@ -157,15 +159,24 @@ Default local values:
 
 - host `127.0.0.1`
 - DB port `3306`
-- DB user `root`
-- DB password `password`
+- DB user `war_runtime`, restricted to `localhost`
+- Set its password in the local Release configs. A build seeds missing database configs and preserves existing ones.
 
 Networking note:
 
 - ProjectWAR currently expects legacy launcher/client traffic over raw TCP.
 - `PROJECTWAR_ENABLE_TLS` is retired and should not be set.
 
-If your DB password is different, update:
+After applying migrations as the database administrator, provision the local runtime account. MySQL returns its generated password to the administrator. Use a private session.
+
+```sql
+CREATE USER 'war_runtime'@'localhost' IDENTIFIED BY RANDOM PASSWORD;
+GRANT SELECT, INSERT, UPDATE, DELETE ON war_accounts.* TO 'war_runtime'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON war_characters.* TO 'war_runtime'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE TEMPORARY TABLES ON war_world.* TO 'war_runtime'@'localhost';
+```
+
+The validation suite uses temporary world tables. Apply permanent schema changes with the migration account before starting the game. Restrict the local credential files to the service user and administrators. Set the generated password for each database connection in:
 
 - `bin/Release/Configs/Account.xml`
 - `bin/Release/Configs/World.xml`

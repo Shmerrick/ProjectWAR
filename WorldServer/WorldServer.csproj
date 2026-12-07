@@ -869,7 +869,9 @@ if not exist $(TargetDir)\TempFilesDirectory mkdir $(TargetDir)\TempFilesDirecto
   </PropertyGroup>
   <Target Name="AfterBuild">
     <ItemGroup>
-      <LocalDevelopmentConfigs Include="$(ProjectDir)Configs\LocalDevelopment\*.xml" />
+      <LocalDevelopmentConfigs Include="$(ProjectDir)Configs\LocalDevelopment\*.xml" Exclude="$(ProjectDir)Configs\LocalDevelopment\Account.xml;$(ProjectDir)Configs\LocalDevelopment\World.xml" />
+      <LocalDevelopmentConfigs Include="$(ProjectDir)Configs\LocalDevelopment\Account.xml" Condition="!Exists('$(TargetDir)Configs\Account.xml')" />
+      <LocalDevelopmentConfigs Include="$(ProjectDir)Configs\LocalDevelopment\World.xml" Condition="!Exists('$(TargetDir)Configs\World.xml')" />
       <DepsZonesFiles Include="$(ProjectDir)..\deps\zones\**\*.*" />
       <DepsLosFiles Include="$(ProjectDir)..\deps\los\**\*.*" Condition="'$(ProjectWarGenerateLos)' != '1' And '$(ProjectWarGenerateLos)' != 'true' And '$(ProjectWarGenerateLos)' != 'True'" />
     </ItemGroup>
