@@ -8,7 +8,7 @@ START TRANSACTION;
 -- in instance_boss_spawns; Thar'lgnan is boss 160, and no recording links a
 -- particular Bloodsnout to his lockout or identifies a shared spawn group.
 UPDATE instance_creature_spawns s
-JOIN creature_spawns_unresolved a ON s.Instance_spawns_ID=CAST(1630000+(a.Guid-1081553) AS CHAR)
+JOIN creature_spawns_unresolved a ON s.Instance_spawns_ID=CAST(1630000+(a.Guid-1081553) AS BINARY)
 JOIN zone_infos z ON z.ZoneId=a.ZoneId
 SET s.WorldX=(z.OffX << 12)+a.WorldX-8192, s.WorldY=(z.OffY << 12)+a.WorldY-139264,
     s.WorldZ=a.WorldZ, s.WorldO=a.WorldO, s.ConnectedbossId=0, s.SpawnGroupID=NULL
@@ -26,5 +26,5 @@ SELECT CAST(1630000+(a.Guid-1081553) AS CHAR),45088,0,a.Level,0,a.Emote,163,0,NU
 FROM creature_spawns_unresolved a JOIN zone_infos z ON z.ZoneId=a.ZoneId
 WHERE a.Guid BETWEEN 1081553 AND 1081576 AND a.Entry=2000689 AND a.ZoneId=163
   AND NOT EXISTS (SELECT 1 FROM instance_creature_spawns s
-                  WHERE s.Instance_spawns_ID=CAST(1630000+(a.Guid-1081553) AS CHAR));
+                  WHERE s.Instance_spawns_ID=CAST(1630000+(a.Guid-1081553) AS BINARY));
 COMMIT;

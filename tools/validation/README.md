@@ -27,6 +27,10 @@ The Dungeons profile replays public quests, transitions, combat effects and rewa
 
 ## Evaluating the default-branch switch
 
+`Test-DatabaseRestore.ps1` checks the three tracked base inputs and the continuous numbered SQL series. It needs MySQL Server 8.0 and 7-Zip on Windows. Use `-MySqlBin` and `-SevenZip` for custom installations. The test starts a fresh server with a unique shared-memory name and TCP disabled, imports the three databases, applies every migration twice, and compares table checksums across the two passes. A synthetic account, character and socketed inventory item must survive the upgrade. The named Bloodsnout placements, Blood Stomp durations and character schema have explicit assertions. This checks clean installation and repeatability. A database from an older deployed server needs its own migration rehearsal from a private backup.
+
+On December 6, comparison with the configured Release world database found matching table checksums for 161 of 162 tables. Row comparison of `rvr_progression` found differences in `OrderVP` and `DestroVP` for one battlefront. Migration 37 supplies the four character tables and login flag missing from the base restore. Live accounts, character inventories and campaign state belong in the private deployment backup.
+
 On December 6 the remote `master` tip was `28e5fb24` and the audited `RESTART` tip was `9280b506`. They have diverged since `1980c873`. Use `git rev-list --left-right --count origin/master...origin/RESTART` after fetching to refresh the comparison. Commit counts cannot identify which legacy features have equivalent implementations.
 
 For a development default, preserve the exact old tip with an archive ref, review the master-only changes still needed, and point contributor instructions and branch rules at the chosen default. For an existing server deployment, rehearse database migration and rollback on a restored copy, then run login, zone transfer, dungeon entry, reward claim and relog against that installation. The Full report covers the configured checkout. A passing report alone does not establish upgrade compatibility or client rendering.

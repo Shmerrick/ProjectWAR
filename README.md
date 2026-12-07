@@ -120,12 +120,14 @@ mysql -u root -p war_world -e "source Database/war_world.sql"
 ```
 
 After importing the base dumps, apply the current numbered SQL scripts in `Database/`
-from `00_` through `13_` in numeric order before starting the server. The earlier
+from `00_` through `37_` in numeric order before starting the server. The earlier
 series was folded into the base dumps; this newer series must still be applied.
 Each script selects its target database and is safe to rerun. For an existing
 installation, apply these updates without importing base dumps over character data.
 
 Checkpoint: all three databases exist and contain tables.
+
+Run `./tools/validation/Test-DatabaseRestore.ps1` to rehearse a fresh install from the tracked dumps and replay the migrations twice in an isolated MySQL instance. The Full test profile runs this check automatically. A Git branch rename carries these installation files forward. Existing accounts, characters and changes made directly to a running server live in MySQL. For a host move, take a separate private backup of all three databases and verify its restore before switching servers. The Release database includes MyISAM as well as InnoDB tables, so use a consistent backup covering both engines.
 
 ### 3. Build the solution
 
@@ -269,7 +271,7 @@ Get-Process | Where-Object { $_.Name -match 'AccountCacher|LauncherServer|LobbyS
 
 Current measurements, plan corrections and validation limits:
 [2026-09-24 repository audit](docs/handoffs/2026-09-24-repository-audit.md).
-Apply incremental scripts 00–36 in order before starting the updated server. Migration 14 restores
+Apply incremental scripts 00–37 in order before starting the updated server. Migration 14 restores
 Arena Challenges inside Trail of Carnage. Migration 15 corrects Normal Gunbad quest objectives
 and the Path of Fury finale. Migration 16 restores the Brass Legion's upper altar objective.
 Migration 17 restores Gunbad tracker rows, boss timers and Mad Mixas kill credit.
@@ -286,6 +288,8 @@ Migration 30 restores ten Bastion Stair portal landings from `bastion_stairs.txt
 Migration 31 restores the four wing boss starting positions and Slaurith's model scale from `bastion_stairs.txt.gz` frames 17215, 47873, 71889 and 74956.
 Migration 32 corrects the ground marker name from frames 1542, 1887 and 2194 of the named Lord Slaurith recording. Migration 33 places the eight Rageborn guards from the Var'Ithrok recording (frames 490–494, 611/613 and 1019–1023). Migration 34 restores all nineteen Blood Flayerkin from Lord Slaurith frames 548–566. Migration 35 restores the 24 Frenzied Bloodsnouts from the named left-wing boss recording, frames 2828–2851. Restart WorldServer after applying the scripts to reload the updated placements, prototypes and quest data.
 Migration 36 restores Blood Stomp's four-second stun using client ability 5092 at abilityexport.bin offset 1501992 and component 5134 at abilitycomponentexport.bin offset 2107386. Restart WorldServer to reload the ability tables.
+
+Migration 37 supplies four character tables and the `characters.FirstConnect` column found in the configured Release schema and its `Common/Database/Character` mappings.
 
 Migration 12 adds character-owned item cooldown persistence; see the
 [persistence handoff](docs/handoffs/2026-09-24-item-cooldown-persistence.md) for verification and limits.
