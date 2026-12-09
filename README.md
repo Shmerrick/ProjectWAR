@@ -1,5 +1,7 @@
 # ProjectWAR Emulator Beginner Guide
 
+`main` is the development branch. The previous `master` is archived at `archive/master-2026-12-08` (commit `28e5fb24`).
+
 This guide is written for complete beginners.
 
 ## What this project does

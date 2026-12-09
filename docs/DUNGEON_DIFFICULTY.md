@@ -12,6 +12,8 @@ baseline. See the [repository audit](handoffs/2026-09-24-repository-audit.md).
 
 ## Normal progression checkpoint
 
+On December 8, the configured Release suite passed 21/21. A separate ServerLauncher run brought up all four services on the private MySQL 8.4.13 restore. The copied 1.4.8 client launched with an authenticated synthetic account, then stopped before the lobby. Its `logs/debug.log` at 20:11:02 and 20:12:46 recorded an empty adapter name and 0 MB video memory. Selecting the high-performance GPU for the disposable executable produced the same result. Neither dungeon reached a rendered encounter in this run. The private processes were stopped and the temporary GPU setting was removed.
+
 The December 6 recheck verifies the Blood Stomp timer and the slot-1 start and stop packets for both realms. The client identifies that slot in effectvfx.csv under effect 3236. Full autonomous boss fights and rendered encounters remain outstanding. The custom Hard and Nightmare entrances remain planned.
 
 The Release headless suite now advances the implemented stages of all nine Gunbad public quests and all ten Bastion Stair public quests for both Order and Destruction. It loads quest-owned creatures, applies combat damage and checks progression after death. In Bastion, twelve beastmen open Arena Challenges, three waves credit Trail of Carnage, and three Ragekeeper deaths light the chamber before the Bloodbeast fight. Arena Challenges credits its parent. The other eighteen quests each produce one chest per run.

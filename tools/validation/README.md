@@ -25,7 +25,7 @@ The scheduled task builds first, runs under the signed-in user and writes a new 
 
 The Dungeons profile replays public quests, transitions, combat effects and reward claims with headless server objects. It checks client exports and archived placements and exercises database persistence. The Full profile includes those checks and discovers every other `Test-*.ps1` in this directory. Neither profile currently drives the rendered client through login, navigation and complete autonomous lair fights.
 
-## Evaluating the default-branch switch
+## Branch promotion and database upgrade validation
 
 To test the current checkout against the tracked database dumps, run the following command with the target MySQL binaries and 7-Zip installed.
 
@@ -45,9 +45,9 @@ On December 7, a private backup of the three deployed databases restored on MySQ
 
 The standalone Bot Editor and toolkit hub use the dedicated `war_bot_editor` account for direct database access. On the private 8.4 restore, the standalone editor rejected an omitted password, connected with the documented grants, and cloned and reopened a synthetic bot. Deployments using older editor builds still need their credentials migrated. See [Bot Editor account grants](https://github.com/Shmerrick/WAR-RE-Toolkit/blob/main/docs/reference/bot-editor.md#local-db-connection-defaults). The Figleaf analysis importer also used an administrator default in older builds. The current toolkit requires explicit importer credentials and a target schema.
 
-On December 6 the remote `master` tip was `28e5fb24` and the audited `RESTART` tip was `9280b506`. They have diverged since `1980c873`. Use `git rev-list --left-right --count origin/master...origin/RESTART` after fetching to refresh the comparison. Commit counts cannot identify which legacy features have equivalent implementations.
+On December 8 GitHub promoted `RESTART` at `87d4b457` to `main` and renamed the former `master` to `archive/master-2026-12-08` at `28e5fb24`. `git ls-remote --symref origin HEAD` verified the default. All six open legacy PRs (176–181) retained the archive as their base. The promoted tree includes the three tracked database inputs and migrations 00–37. To compare the histories after fetching, run `git rev-list --left-right --count origin/archive/master-2026-12-08...origin/main`.
 
-For a development default, preserve the exact old tip with an archive ref, review the master-only changes still needed, and point contributor instructions and branch rules at the chosen default. For an existing server deployment, rehearse database migration and rollback on a restored copy, then run login, zone transfer, dungeon entry, reward claim and relog against that installation. The Full report covers the configured checkout. A passing report alone does not establish upgrade compatibility or client rendering.
+The December 8 Full run passed 21/21 on the configured Release deployment. Port 8000 served Mortal Atlas, launched by the `MortalAtlasHost` task. Its `web/server/routes/data.ts` and `assets.ts` serve files, and its server package and routes showed no MySQL dependency. Other consumers of MySQL on port 3306 still need confirmation before limiting the listener. The runtime account is restricted, no MySQL administrator login profile was present, and the default SQL login failed. Provisioning the deployed editor account and changing the deployed MySQL service require a working administrator login.
 
 `./tools/validation/Get-BugTrackerSummary.ps1` files every row of
 `docs/INTERNAL_BUG_TRACKER.md` under Open / InProgress / Retest / Resolved / Closed and fails on a
