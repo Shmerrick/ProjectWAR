@@ -8,7 +8,7 @@ ProjectWAR is a private-server emulator for *Warhammer Online: Age of Reckoning*
 
 `AGENTS.md` is the repository's stated single source of truth for AI-agent rules — read it. Its key constraints are summarized under [Hard rules](#hard-rules) below.
 
-Current evidence review and measured readiness: [September 24 audit](docs/handoffs/2026-09-24-repository-audit.md).
+See [current readiness](docs/STATUS.md) and the [September 24 historical audit](docs/handoffs/2026-09-24-repository-audit.md).
 It corrects stale Skaven component-absence claims and separates database checks from
 gameplay acceptance. Earlier checkpoint numbers are historical, not current measurements.
 
@@ -75,17 +75,11 @@ Shutdown runs through `Program.Shutdown(reason)`: idempotent, reachable from `Se
 
 Runtime config lives in `bin/$(Configuration)/Configs/*.xml` (`Account.xml`, `World.xml`, `Lobby.xml`, `Launcher.xml`), generated from `aConfig` subclasses such as `WorldServer/Configs/WorldConfigs.cs` — adding a public field there adds an XML key. `PROJECTWAR_ENABLE_TLS` is retired; do not set it.
 
-Prerequisite data not in git: `deps/zones/` (download `zones.zip` from the `zones-data-v1` release) and the three MySQL databases `war_accounts`, `war_characters`, `war_world` (`war_world.sql` is inside `Database/war_world.7z`).
+Zone assets come from the zones-data-v1 release. Git tracks the account and character SQL dumps, the compressed world dump and the numbered migrations. Private deployment data requires a separate backup.
 
 ## Branch policy
 
-**Work on `RESTART`. Do not propose merging, rebasing onto, or cherry-picking from `master`.**
-
-`RESTART` is a deliberate cherry-picked reset to `1980c873` (2019-06-22), the last state consistent with the 1.4.8 restoration goal. The 716 commits master accumulated afterwards were **rejected, not missed** — they were degrading both the server and the world database. Git's default framing is misleading here: `master` is the abandoned line, and `origin/HEAD` still points at it.
-
-The database layout shows the difference plainly. Master stores the world as two opaque archives (`Database.7z`, `cooler_sai_sql_changes.7z`) with no readable diff and no migration path; `RESTART` splits them into per-database dumps with a readable diff, and ships schema changes as numbered incremental scripts that are periodically folded back into those dumps — which is what makes hard rule 1 below possible at all. Master's DB history is ad-hoc content edits and revert-of-revert pairs — drift away from the authentic 1.4.8 sources of truth.
-
-The open dependabot branch is cut from master and does not apply.
+Work on main, the promoted RESTART line. On December 8, GitHub archived the former master at archive/master-2026-12-08 (28e5fb24). The [historical commit audit](docs/MASTER_TO_RESTART_AUDIT.md) records the comparison of the two lines. See [deployment and migration status](docs/STATUS.md) for the SQL rollout.
 
 ## Hard rules
 

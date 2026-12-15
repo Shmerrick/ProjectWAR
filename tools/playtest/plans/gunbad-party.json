@@ -1,0 +1,24 @@
+{
+  "name": "Form a party and enter Gunbad Nursery",
+  "phases": [
+    {"name":"Check character and staging area","all":[
+      {"action":"observe","text":"{self}","region":[0,0,0.5,0.45],"guard":"Mount Gunbad"}
+    ]},
+    {"name":"Invite and confirm party frames","eachGuest":true,
+      "leader":[
+        {"action":"partyCommand","verb":"invite","character":"{guest}","text":"Mount Gunbad","region":[0.45,0,1,0.45]},
+        {"action":"observe","text":"{guest}","region":[0,0.05,0.5,0.8]}
+      ],
+      "member":[
+        {"action":"click","text":"Accept","guard":"{leader}","region":[0.2,0.15,0.8,0.85]},
+        {"action":"observe","text":"{leader}","region":[0,0.05,0.5,0.8]}
+      ]},
+    {"name":"Cross the Nursery threshold","all":[
+      {"action":"key","key":"W","milliseconds":1200,"text":"Mount Gunbad","region":[0.45,0,1,0.45]},
+      {"action":"observe","text":"Gunbad Nursery","region":[0.45,0,1,0.45]}
+    ]},
+    {"name":"Confirm party frames inside the Nursery","eachGuest":true,
+      "leader":[{"action":"observe","text":"{guest}","region":[0,0.05,0.5,0.8],"guard":"Gunbad Nursery"}],
+      "member":[{"action":"observe","text":"{leader}","region":[0,0.05,0.5,0.8],"guard":"Gunbad Nursery"}]}
+  ]
+}

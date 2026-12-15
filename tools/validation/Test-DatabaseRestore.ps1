@@ -1,5 +1,5 @@
 param(
-    [string]$MySqlBin = "$env:ProgramFiles/MySQL/MySQL Server 8.0/bin",
+    [string]$MySqlBin,
     [string]$SevenZip = "$env:ProgramFiles/7-Zip/7z.exe",
     [switch]$ValidateGame,
     [string]$ReportRoot = [IO.Path]::GetTempPath()
@@ -8,6 +8,27 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $dbDir = Join-Path $repo 'Database'
+if (!$MySqlBin) {
+    # Use the server binary behind the running service, including after a service-preserving upgrade.
+    $runningBins = @(foreach ($service in Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue) {
+        if ($service.Status -ne 'Running') { continue }
+        $image = (Get-ItemProperty -LiteralPath "HKLM:/SYSTEM/CurrentControlSet/Services/$($service.Name)" -Name ImagePath).ImagePath
+        if ($image -match '^\s*(?:"([^"]+\\mysqld\.exe)"|(.+?\\mysqld\.exe))(?:\s|$)') {
+            Split-Path -Parent ([Environment]::ExpandEnvironmentVariables($Matches[1] + $Matches[2]))
+        }
+    })
+    $runningBins = @($runningBins | Sort-Object -Unique)
+    if ($runningBins.Count -gt 1) { throw 'Multiple MySQL server installations are running. Select one with -MySqlBin.' }
+    if ($runningBins.Count -eq 1) {
+        $MySqlBin = $runningBins[0]
+    } else {
+        foreach ($version in '8.4','8.0') {
+            $candidate = "$env:ProgramFiles/MySQL/MySQL Server $version/bin"
+            if (Test-Path -LiteralPath "$candidate/mysqld.exe") { $MySqlBin = $candidate; break }
+        }
+        if (!$MySqlBin) { throw 'Could not locate MySQL Server. Supply -MySqlBin.' }
+    }
+}
 $mysql = (Get-Item -LiteralPath (Join-Path $MySqlBin 'mysql.exe')).FullName
 $daemon = (Get-Item -LiteralPath (Join-Path $MySqlBin 'mysqld.exe')).FullName
 $zip = (Get-Item -LiteralPath $SevenZip).FullName
@@ -31,7 +52,7 @@ try {
     if ($LASTEXITCODE) { throw 'Could not inventory tracked SQL inputs' }
     $updates = @(Get-ChildItem -LiteralPath $dbDir -File | Where-Object Name -match '^\d{2}_.*\.sql$' | Sort-Object Name)
     $trackedUpdates = @($tracked -match '^Database/\d{2}_.*\.sql$')
-    if ($updates.Count -lt 38 -or $updates.Count -ne $trackedUpdates.Count) { throw 'Numbered migrations are incomplete or untracked' }
+    if ($updates.Count -lt 39 -or $updates.Count -ne $trackedUpdates.Count) { throw 'Numbered migrations are incomplete or untracked' }
     for ($i=0; $i -lt $updates.Count; $i++) {
         if ([int]$updates[$i].Name.Substring(0,2) -ne $i) { throw "Missing or duplicate migration $i" }
     }

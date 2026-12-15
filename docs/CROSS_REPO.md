@@ -15,9 +15,9 @@ have to rediscover where.
 |---|---|---|
 | Path | `D:\Repos\Shmerrick\ProjectWAR` | `D:\Repos\Shmerrick\WAR-RE-Toolkit` |
 | Role | The server emulator | RE tooling, findings, and the private client component |
-| Branch | `RESTART` (never `master` — see `CLAUDE.md`) | default |
+| Development branch | main (formerly RESTART) | main |
 | Solution | `ProjectWAR.sln`, MSBuild, .NET Framework 4.8, **x64 only** | `WAR-RE-Toolkit.slnx`, .NET 10 + net48 mix |
-| Build | `MSBuild.exe ProjectWAR.sln /p:Platform=x64 /p:Configuration=Release` | `dotnet build tools/ToolkitControlCenter/WarToolkitHub/WarToolkitHub.csproj` |
+| Build | `MSBuild.exe ProjectWAR.sln /p:Platform=x64 /p:Configuration=Release` | `pwsh -File scripts/build.ps1` for the mixed solution; `dotnet build tools/ToolkitControlCenter/WarToolkitHub/WarToolkitHub.csproj` for the managed hub |
 | Agent rules | `AGENTS.md` (P10-derived; binding for server code) | `AGENTS.md` (requires a `CHECKPOINT.md` plan entry) |
 
 The toolchains are **not** interchangeable. `dotnet build` does not build ProjectWAR, and the

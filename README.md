@@ -24,6 +24,8 @@ Your local launcher/client connects to these services on `127.0.0.1` (your own m
 
 From a configured checkout, run `./tools/validation/Invoke-AllValidation.ps1 -Build` for the full Release suite. Add `-Suite Dungeons` for a shorter run covering both realms, dungeon progression, rewards, client data and persistence. Each run writes a readable summary, JSON and per-check logs. Windows Task Scheduler can run the same checks daily without an AI session. See [unattended testing and reports](tools/validation/README.md#unattended-testing-and-reports).
 
+For rendered tests, see [local vision setup](tools/validation/README.md#rendered-playtests-with-local-machine-vision) and [multi-PC Gunbad scenarios](tools/playtest/PARTY.md).
+
 ## One-time checklist
 
 Install these first:
@@ -120,7 +122,7 @@ mysql -u root -p war_world -e "source Database/war_world.sql"
 ```
 
 After importing the base dumps, apply the current numbered SQL scripts in `Database/`
-from `00_` through `37_` in numeric order before starting the server. The earlier
+from `00_` through `38_` in numeric order before starting the server. The earlier
 series was folded into the base dumps; this newer series must still be applied.
 Each script selects its target database and is safe to rerun. For an existing
 installation, apply these updates without importing base dumps over character data.
@@ -280,9 +282,10 @@ Get-Process | Where-Object { $_.Name -match 'AccountCacher|LauncherServer|LobbyS
 
 ## Developer Documentation
 
-Current measurements, plan corrections and validation limits:
-[2026-09-24 repository audit](docs/handoffs/2026-09-24-repository-audit.md).
-Apply incremental scripts 00–37 in order before starting the updated server. Migration 14 restores
+See [current build, SQL deployment and playtest status](docs/STATUS.md). The development branch is main. The former master is archived at archive/master-2026-12-08.
+Apply incremental scripts 00–38 in order before starting the updated server. Migration 38 gives new Order characters the Empire start in Nordland and new Destruction characters the Chaos start in Norsca, including their facing and initial rally point. WorldServer loads these templates at startup. See [Mythic's New User Journey notes](docs/patch-notes/1.3.2.md#new-user-journey).
+
+Migration 14 restores
 Arena Challenges inside Trail of Carnage. Migration 15 corrects Normal Gunbad quest objectives
 and the Path of Fury finale. Migration 16 restores the Brass Legion's upper altar objective.
 Migration 17 restores Gunbad tracker rows, boss timers and Mad Mixas kill credit.

@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "action": {"type": "string", "enum": ["key", "click", "rightClick", "characterName", "wait", "checkpoint", "blocked"]},
+    "key": {"type": "string"},
+    "milliseconds": {"type": "integer"},
+    "x": {"type": "integer"},
+    "y": {"type": "integer"},
+    "observation": {"type": "string"}
+  },
+  "required": ["action", "key", "milliseconds", "x", "y", "observation"]
+}

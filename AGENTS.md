@@ -7,7 +7,8 @@ This file is the single source of truth for repository-specific AI-agent instruc
 Run `tools/validation/Get-BugTrackerSummary.ps1` for the current open / in-progress /
 awaiting-retest ledger, and `tools/validation/Invoke-AllValidation.ps1 -Build` to confirm the
 build and every automated check before and after a change. The current incremental SQL series
-is 00–13; earlier numbered migrations were folded into the base dumps.
+is 00–38. Earlier numbered series were folded into the base dumps.
+Read [the current verification report](docs/STATUS.md) before the historical handoffs below.
 
 Then read, in this order (newest first; a later document corrects an earlier one, never the reverse):
 

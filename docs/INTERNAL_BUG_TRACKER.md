@@ -8,6 +8,13 @@ It fails on a malformed row or a status it cannot place, so keep status cells st
 canonical term.
 [`PLAYTEST_CHECKLIST.md`](PLAYTEST_CHECKLIST.md) turns the retest rows into play sessions.
 
+## New character starting locations
+
+| ID | Finding | Status |
+|---|---|---|
+| BUG-261 | New characters used racial start points. Migration 38 applies the Empire and Chaos creation locations to all 24 careers, following [Mythic's New User Journey](patch-notes/1.3.2.md#new-user-journey). On December 13 the rendered Dwarf run `e5cd6eca54c6497a8d4571823dda9580` finished the intro in Nordland (frame 21). The Black Orc run `5c8014fd9680432a811e5ba845afded5` finished in Norsca. Both local reports are under `%LOCALAPPDATA%/ProjectWAR/RenderedPlaytests`. | Fixed |
+| BUG-262 | Some intro shots remained partially obstructed at the realm start points. The Dwarf recording for BUG-261 shows foreground foliage in frames 18 and 20. The Black Orc recording shows rocks in front of the portal from frame 19. Compare with reference footage before adjusting camera or spawn data. | Open |
+
 ## Bastion Stair public quests
 
 | ID | Finding | Status |

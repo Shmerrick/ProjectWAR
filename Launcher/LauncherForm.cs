@@ -493,10 +493,15 @@ namespace Launcher
         /// <param name="e">The click event arguments.</param>
         private async void ConnectToLocalButton_Click(object sender, EventArgs e)
         {
+            await LoginLocallyAsync(T_username.Text, T_password.Text);
+        }
+
+        internal async Task LoginLocallyAsync(string username, string password)
+        {
             lblConnection.Text = $@"Connecting to : {LocalServerIP}:{LocalServerPort}";
 
-            string userCode = T_username.Text.ToLower();
-            string userPassword = T_password.Text.ToLower();
+            string userCode = username.ToLower();
+            string userPassword = password.ToLower();
 
             await Task.Run(() =>
             {
