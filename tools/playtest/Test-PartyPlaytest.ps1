@@ -12,7 +12,7 @@ function New-Frame($Path,$Own,$Peer,$Zone,[bool]$Prompt,[string]$Target='') {
         $graphics.Clear([Drawing.Color]::White)
         $brush = [Drawing.Brushes]::Black
         $graphics.DrawString($Own,$font,$brush,20,12)
-        $graphics.DrawString($Peer,$font,$brush,20,160)
+        $graphics.DrawString($Peer,$font,$brush,220,160)
         $graphics.DrawString($Zone,$font,$brush,680,12)
         if ($Target) { $graphics.DrawString($Target,$font,$brush,490,65) }
         if ($Prompt) { $graphics.DrawString('Accept',$font,$brush,450,260) }
@@ -21,8 +21,28 @@ function New-Frame($Path,$Own,$Peer,$Zone,[bool]$Prompt,[string]$Target='') {
 }
 
 $combatNames = @('Thorgrim','Alrika','Borin')
+foreach ($roles in @('Tank','Tank','Damage'), @('Healer','Damage','Damage')) {
+    try {
+        & "$PSScriptRoot/New-PartyPlaytest.ps1" -SharedRoot $fixture -Characters $combatNames -Roles $roles -Scenario "$PSScriptRoot/plans/gunbad-combat.json" -Replay
+        throw 'Invalid tank count accepted.'
+    } catch {
+        if ($_.Exception.Message -ne 'This scenario requires exactly one tank.') { throw }
+    }
+}
 $combat = & "$PSScriptRoot/New-PartyPlaytest.ps1" -SharedRoot $fixture -Characters $combatNames -Roles Tank,Healer,Damage -Scenario "$PSScriptRoot/plans/gunbad-combat.json" -Replay -TimeoutSeconds 60
 $manifest = Get-Content "$combat/manifest.json" -Raw | ConvertFrom-Json
+# A party row alone must never authorize the healer's key press.
+$partyOnly = Join-Path $fixture 'party-only.png'
+New-Frame $partyOnly 'Alrika' 'Thorgrim' 'Mount Gunbad' $false
+$healerReport = Join-Path $fixture 'missing-healer-target'
+try {
+    & "$PSScriptRoot/Invoke-LocalVision.ps1" -Plan "$combat/phase-05/slot-1.json" -Frames @($partyOnly,$partyOnly) -ReportDir $healerReport
+    throw 'Party row was mistaken for the selected heal target.'
+} catch {
+    if ($_.Exception.Message -ne "Recording ended waiting for 'Thorgrim'.") { throw }
+}
+$firstEvent = Get-Content "$healerReport/vision.jsonl" -TotalCount 1 | ConvertFrom-Json
+if ($firstEvent.event -ne 'failed' -or $firstEvent.step -ne 1) { throw 'Healer acted without a selected target.' }
 $jobs = @()
 try {
     for ($slot=0; $slot -lt 3; $slot++) {

@@ -34,6 +34,13 @@ Then read, in this order (newest first; a later document corrects an earlier one
    and reverted so they are not repeated, and the conventions in this codebase that bite — parallel
    item tables, a `ChapterId` column that is not a chapter, and influence that fails silently.
 
+## Validation and publication
+
+- For changes to `tools/playtest/`, also run `powershell -NoProfile -ExecutionPolicy Bypass -File tools/playtest/Test-PartyPlaytest.ps1`. The [party guide](tools/playtest/PARTY.md) explains the fixtures. Identify synthetic replay, recorded client frames and live gameplay separately in reports.
+- Start from current `main`. When publishing, review the staged diff, run `git diff --cached --check`, push a topic branch and open a pull request targeting `main`. The [Safe ruleset](https://github.com/Shmerrick/ProjectWAR/rules/14118271) permits administrators to update the default branch through pull requests only.
+- Use the authorized account for the task. Keep credentials, private dumps, recordings and generated test reports outside Git. Preserve branch protection and read-only Actions defaults during publication.
+- Verify the remote branch against the tested commit. Report the PR and merge status separately. For cross-repository work, follow each checkout's rules and report each commit and destination.
+
 ## Baseline Repository Rules
 
 1. Read `README.md` before making code or database changes.

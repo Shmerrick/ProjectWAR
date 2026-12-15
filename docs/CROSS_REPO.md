@@ -24,6 +24,10 @@ The toolchains are **not** interchangeable. `dotnet build` does not build Projec
 net48 MSBuild invocation does not build the toolkit hub. Each repo's `AGENTS.md` governs work
 inside that repo; when a task spans both, satisfy both.
 
+## Publishing across repositories
+
+ProjectWAR uses [pull requests](../AGENTS.md#validation-and-publication). The toolkit accepts authorized pushes to its own `main`. Verify each branch independently. Both repositories default GitHub Actions to read-only tokens with workflow PR approval disabled, as verified on December 15 via `GET /repos/{owner}/{repo}/actions/permissions/workflow`. Local Git and agent operations use their configured GitHub identities.
+
 ## Data roots
 
 Paths verified present on this machine 2026-09-04.

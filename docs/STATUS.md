@@ -2,11 +2,11 @@
 
 ProjectWAR is a C# private server emulator for Warhammer Online: Age of Reckoning. It targets .NET 4.8, x64. The solution is `ProjectWAR.sln`.
 
-## Current state (2026-12-14)
+## Current state (2026-12-15)
 
 | Area | Verified | Remaining work |
 | --- | --- | --- |
-| Branch promotion | Development uses `main`. The former master is archived at archive/master-2026-12-08 at 28e5fb24. | Use main for development. The historical commit inventory remains in the [branch audit](MASTER_TO_RESTART_AUDIT.md). |
+| Branch promotion | [PR #183](https://github.com/Shmerrick/ProjectWAR/pull/183) merged at `49b9aca3`. The former master is archived at archive/master-2026-12-08 at 28e5fb24. | Publish through [topic branches and pull requests](../AGENTS.md#validation-and-publication). The historical commit inventory remains in the [branch audit](MASTER_TO_RESTART_AUDIT.md). |
 | Release build and database installation | Release/x64 built with zero warnings. All 21 Full checks passed against their configured inputs. The isolated restore check imports the three tracked base inputs, applies migrations 00–38 twice and compares checksums. | The cutover backup was restored on an isolated 8.4.13 server. Keep subsequent private backups current. |
 | SQL deployment | The local MySQL80 service now runs MySQL 8.4.13 on port 3306 with Connector/NET 26.10. All 209 application-table checksums matched before and after cutover. All 21 Release checks passed after the switch. The standalone Bot Template Viewer connected using its dedicated account. | Preserve the rollback copy and reconcile subsequent writes before any rollback. Confirm external consumers before changing the network binding. [Cutover and recovery record](handoffs/2026-12-10-mysql-cutover.md) |
 | Bastion Stair and Mount Gunbad | Headless tests exercise implemented stages of all 19 Normal public quests for both realms, including objective credit and chest handling. | Complete rendered Normal runs and full boss fights. Windows Direct3D reached the world on December 13. The earlier DXVK crash remains open. Hard and Nightmare entrances remain planned. [Dungeon evidence and limits](DUNGEON_DIFFICULTY.md) |
@@ -14,7 +14,7 @@ ProjectWAR is a C# private server emulator for Warhammer Online: Age of Reckonin
 
 [Migration 38](../Database/38_realm_character_starts.sql) uses the Empire and Chaos templates for all 24 careers. The December 14 Release diagnostic verified 12 careers per realm. Rendered Dwarf and Black Orc runs reached Nordland and Norsca. Intro camera obstructions remain open under [BUG-262](INTERNAL_BUG_TRACKER.md#new-character-starting-locations).
 
-The [Gunbad party regression](../tools/playtest/PARTY.md#read-or-reproduce-a-result) passed synthetic OCR replays for party entry, a missed portal and three combat roles. Live party entry, damage, healing and loot still need in-game verification.
+The [Gunbad party regression](../tools/playtest/PARTY.md#read-or-reproduce-a-result) passed synthetic OCR replays for party entry, a missed portal and three combat roles. On December 15, [Test-PartyPlaytest.ps1](../tools/playtest/Test-PartyPlaytest.ps1) reproduced a false heal target when the tank appeared only in the party list. The combat preset now uses separate screen regions and rejects rosters with zero or multiple tanks. The missing-target replay stopped before the ability key. Live HUD placement, party entry, damage, healing and loot still need in-game verification.
 
 Before cutover on December 10, the Release connection returned **8.0.45** from `SELECT VERSION()`. The package manifest and the loaded Release DLL on disk identify Connector/NET **26.10**. Two independent fresh restores using the 8.4.13 server each applied the 38 migrations twice. Both reported 11 account tables, 36 character tables and 162 world tables. These runs used tracked installation data. The December 7 rehearsal used a private deployment backup.
 

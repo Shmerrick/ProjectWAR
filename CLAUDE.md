@@ -25,11 +25,11 @@ msbuild WorldServer\WorldServer.csproj /p:Platform=x64 /p:Configuration=Release
 All projects output to the shared `bin/$(Configuration)/`. `Directory.Build.targets` then relocates runtime DLLs into `bin/$(Configuration)/libs/` for every EXE, keeping `Common.dll` and `FrameWork.dll` beside the executables; `WorldServer` calls `SetDllDirectory("libs")` at startup so `DllImport` still resolves natives (e.g. `WarZone64.dll`).
 
 Targeted automated checks now live in `tools/validation/`. `Invoke-AllValidation.ps1 -Build`
-builds, fails on any warning, then runs all 18 `Test-*.ps1` checks and the bug-tracker lint in
-about 90 seconds; run it before handing work off. `Test-RuntimeRegressions.ps1` alone covers
+builds Release/x64, fails on warnings and runs the full suite including tracker validation.
+Run the [party replay](tools/playtest/PARTY.md#read-or-reproduce-a-result) separately for playtest changes. `Test-RuntimeRegressions.ps1` alone covers
 height/overlay, region-membership, influence-packet, economy and world-frame reassembly regressions.
 `Get-BugTrackerSummary.ps1 -Status Retest` lists every fix still awaiting the client.
-`docs/PLAYTEST_CHECKLIST.md` turns that list into five play sessions for one person.
+`docs/PLAYTEST_CHECKLIST.md` covers the October cohort and December additions.
 `Get-WorldDataHealth.ps1` audits the configured Release database with SELECTs only. These do
 not replace in-client testing. Compile with no new warnings (`AGENTS.md` rule 9).
 If restore fails, restore NuGet packages in Visual Studio or run `nuget restore ProjectWAR.sln`.
@@ -79,7 +79,7 @@ Zone assets come from the zones-data-v1 release. Git tracks the account and char
 
 ## Branch policy
 
-Work on main, the promoted RESTART line. On December 8, GitHub archived the former master at archive/master-2026-12-08 (28e5fb24). The [historical commit audit](docs/MASTER_TO_RESTART_AUDIT.md) records the comparison of the two lines. See [deployment and migration status](docs/STATUS.md) for the SQL rollout.
+Base topic branches on `main`, the promoted RESTART line. Follow [the publication rules](AGENTS.md#validation-and-publication) for pull requests. On December 8, GitHub archived the former master at archive/master-2026-12-08 (28e5fb24). The [historical commit audit](docs/MASTER_TO_RESTART_AUDIT.md) records the comparison of the two lines. See [deployment and migration status](docs/STATUS.md) for the SQL rollout.
 
 ## Hard rules
 
