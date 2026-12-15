@@ -1,0 +1,8 @@
+{
+  "name": "Verify the selected character starts in its realm's starting zone",
+  "steps": [
+    { "text": "Play", "guard": "Servers", "action": "click" },
+    { "text": "{zone}", "guard": "Loading", "action": "observe" },
+    { "text": "{zone}", "absent": "Loading", "region": [0.4, 0, 1, 0.4], "action": "observe" }
+  ]
+}

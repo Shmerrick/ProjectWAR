@@ -1,8 +1,14 @@
 # Playtest checklist
 
-Every tracker row still marked "client retest pending", turned into five play sessions that one
-person can run. `tools/validation/Get-BugTrackerSummary.ps1 -Status Retest` is the live list. On
+This checklist groups the October 30 client-retest backlog into five play sessions. Later fixes also need retesting. See [current verification status](STATUS.md). `tools/validation/Get-BugTrackerSummary.ps1 -Status Retest` is the live list. On
 2026-10-30 it had 55 rows, and every one of them is placed below exactly once.
+
+## December additions
+
+- Create a Dwarf and a Black Orc after migration 38. Check Nordland and Norsca respectively and record blocked intro shots for [BUG-262](INTERNAL_BUG_TRACKER.md#new-character-starting-locations). The [Dwarf plan](../tools/playtest/plans/create-dwarf.json) reached Nordland in eight steps in local recording `8c3c51ca9b794da18c03b31d7d586f46`.
+- Run the [Gunbad entrance and combat scenarios](../tools/playtest/PARTY.md) separately. Keep the live result and screenshots with the roster. Record damage, healing, credit and loot from the game.
+
+## October sessions
 
 The ordering is deliberate: sessions 1 and 2 cover the newest, least-played changes and should go
 first; sessions 4 and 5 cover dungeon work that the 2026-09-05 retest already partly exercised.

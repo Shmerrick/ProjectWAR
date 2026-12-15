@@ -6,6 +6,47 @@ PowerShell process plus `Get-BugTrackerSummary.ps1`, prints each PASS/FAIL resul
 anything failed (logs go to a timestamped folder under `%TEMP%`). Omit `-Build` to test the
 existing binaries. Passing is not in-client acceptance.
 
+## Rendered playtests with local machine vision
+
+Full checks all 24 creation templates against the realm starts from [migration 38](../../Database/38_realm_character_starts.sql). Run the [OCR party regression](../playtest/PARTY.md#read-or-reproduce-a-result) separately with Windows PowerShell 5.1.
+
+For independent clients on multiple PCs or VMs, see the [networked dungeon playtest guide](../playtest/PARTY.md).
+
+The default controller in [Invoke-RenderedPlaytest.ps1](../playtest/Invoke-RenderedPlaytest.ps1) uses Windows English OCR on the local CPU. Each plan step waits for visible text, optionally clicks or presses a key, and advances on a match. All screenshots and recognition stay on the machine. The built-in realm-start plan expects character selection with an existing character in its realm's starting zone. It clicks Play, recognizes the loading screen, then checks the zone label in the game HUD. The [Dwarf creation plan](../playtest/plans/create-dwarf.json) starts at race selection on an empty test account.
+
+In Windows PowerShell 5.1, preview the default plan, or launch a test when the local stack is ready:
+
+```powershell
+./tools/playtest/Invoke-RenderedPlaytest.ps1 -Realm Order
+./tools/playtest/Invoke-RenderedPlaytest.ps1 -Run -Realm Order -ClientRoot 'D:\Games\WAR-test' -Credential (Get-Credential)
+```
+
+For an on-the-fly test in an already running WAR window, supply your own JSON plan. The tool activates the selected WAR window. Keep it unobstructed during capture. To preview what would match, replay an ordered list of screenshots offline:
+
+```powershell
+$tool = './tools/playtest/Invoke-LocalVision.ps1'
+& $tool -Game (Get-Process WAR) -Plan .\my-plan.json
+$frames = (Get-ChildItem .\recording\turn-*.png | Sort-Object Name).FullName
+& $tool -Frames $frames -Plan .\my-plan.json
+```
+
+A plan has a `name` and an ordered `steps` array. A text step matches literal `text` (case-insensitive). Optional `guard` and `absent` fields require or exclude other visible text. `region` restricts the target to normalized [left, top, right, bottom] coordinates. `click` and `rightClick` use the matched center, or an explicit normalized `point` [x, y] for a model or icon on that screen. `key` accepts a supported gameplay key and a duration of 30–2000 `milliseconds`. For animated menus, `settleMs` requires a continuous live match for the specified interval before acting. Finish with an `observe` step that checks the expected outcome. An ambiguous action target or unknown screen waits until the per-step timeout. Reports contain targets, click coordinates and evidence images. Use the recorded `Replay` or `Live` mode to distinguish recognition from executed input. Exploratory navigation and combat require suitable cues and actions.
+
+For an icon without text, crop a distinctive control from a saved screenshot into your plan directory:
+
+```powershell
+Import-Module ./tools/playtest/LocalVision.psm1
+Save-VisionTemplate -Frame .\reference.png -Region @(0.70,0.88,0.80,0.96) -Destination .\control.png
+```
+
+Use the same bounds in a plan step, for example `{"template":"control.png","region":[0.70,0.88,0.80,0.96],"action":"click"}`. The matcher compares the reference and the current crop on a 32×32 RGB grid. The default normalized RMS difference threshold is 0.08. Inspect the recorded `difference` to tune `maxDifference` for your control. Template checks expect the control to stay in the specified part of the window.
+
+When ready to play, start the local test stack. In Windows PowerShell 5.1, supply `-Run -ClientRoot 'D:\path\to\disposable-client'`. The configured launcher can patch the selected client copy. Use `-LauncherPath` for an isolated Release installation. For automatic login, use a launcher built with `--local-playtest-login` support and supply `-Credential (Get-Credential)`. The runner passes the credentials through the launcher's standard input. The launcher signs in on loopback using its configured launcher port. With manual login, the LOCAL button is visible when the launcher configuration enables `LaunchLocal`.
+
+For model-directed dungeon exploration, explicitly select `-Controller Agent` and `-Dungeon MountGunbad` or `BastionStair`. This controller requires an authenticated, image-capable Codex CLI on PATH. Each turn sends a screenshot, objective and recent decisions to Codex. Set `-MaxDecisions` to limit model calls (default 120). Both controllers save reports under `%LOCALAPPDATA%/ProjectWAR/RenderedPlaytests/<run-id>`. The game continues running after the controller ends.
+
+For a human-driven run, select `-Controller Guided` and record each outcome at the console.
+
 ## Unattended testing and reports
 
 Run these commands from the checkout with the configured Release MySQL databases available, client exports in their configured locations, and the sister toolkit alongside ProjectWAR. The persistence tests write disposable fixture rows and check that the reserved keys are unused. Use the local testing databases. The runner starts no game client and uses no AI calls.
@@ -25,7 +66,7 @@ The scheduled task builds first, runs under the signed-in user and writes a new 
 
 The Dungeons profile replays public quests, transitions, combat effects and reward claims with headless server objects. It checks client exports and archived placements and exercises database persistence. The Full profile includes those checks and discovers every other `Test-*.ps1` in this directory. Neither profile currently drives the rendered client through login, navigation and complete autonomous lair fights.
 
-## Evaluating the default-branch switch
+## Branch promotion and SQL upgrade
 
 To test the current checkout against the tracked database dumps, run the following command with the target MySQL binaries and 7-Zip installed.
 
@@ -37,17 +78,17 @@ This builds a fresh Release in a temporary directory, provisions a restricted ga
 
 For a MySQL upgrade rehearsal, set `-BuildRoot` to a private Release copy configured for the restored instance and `-MySqlBin` to the target server binaries. With an explicit `-BuildRoot`, `-Build` compiles into that directory before running the checks. The restore check records the version from its disposable SQL connection. Verify `SELECT VERSION(), @@port, CURRENT_USER()` separately using the copied service configuration. Run the existing driver first, then repeat with the candidate driver. `PROJECTWAR_LOOPBACK_ONLY=1` binds game TCP listeners to loopback for isolated startup tests.
 
-`Test-DatabaseRestore.ps1` checks the three tracked base inputs and the continuous numbered SQL series. It needs MySQL Server and 7-Zip on Windows. The default path selects MySQL 8.0. Use `-MySqlBin` and `-SevenZip` for custom installations. The test starts a fresh server with a unique shared-memory name and TCP disabled, imports the three databases, applies every migration twice, and compares table checksums across the two passes. A synthetic account, character and socketed inventory item must survive the upgrade. The named Bloodsnout placements, Blood Stomp durations and character schema have explicit assertions. This checks clean installation and repeatability. A database from an older deployed server needs its own migration rehearsal from a private backup.
+`Test-DatabaseRestore.ps1` checks the three tracked base inputs and the continuous numbered SQL series. It needs MySQL Server and 7-Zip on Windows. By default the test uses the binary directory of the running MySQL Windows service. With no matching service it checks the standard 8.4 and 8.0 installation directories in that order. With multiple active installations select one explicitly. Use `-MySqlBin` and `-SevenZip` for custom installations. The test starts a fresh server with a unique shared-memory name and TCP disabled, imports the three databases, applies every migration twice, and compares table checksums across the two passes. A synthetic account, character and socketed inventory item must survive the upgrade. The named Bloodsnout placements, Blood Stomp durations and character schema have explicit assertions. This checks clean installation and repeatability. A database from an older deployed server needs its own migration rehearsal from a private backup.
 
 On December 6, comparison with the configured Release world database found matching table checksums for 161 of 162 tables. Row comparison of `rvr_progression` found differences in `OrderVP` and `DestroVP` for one battlefront. Migration 37 supplies the four character tables and login flag missing from the base restore. Live accounts, character inventories and campaign state belong in the private deployment backup.
 
-On December 7, a private backup of the three deployed databases restored on MySQL 8.4.13 (Windows package 8.4.13.1). SQL counted 11 account tables, 36 character tables and 162 world tables. Using Connector/NET 9.6, AccountCacher and WorldServer started on the isolated instance, and the same synthetic account authenticated twice over local RPC. A separate clean build with Connector/NET 26.10 passed the public quest, archive, client-data and persistence checks against a restore from Git. The 26.10 build then passed all 21 checks on the private restore. AccountCacher and WorldServer reached readiness, the RPC account fixture logged in twice, and all 2,099 inspected column definitions matched before and after startup. The isolated instance was shut down. The deployed database still runs 8.0.45. Open deployment work includes identifying other database clients, provisioning the deployed toolkit Bot Editor account, rotating root and confirming network binding requirements. Rendered dungeon acceptance remains open.
+On December 7, a private backup of the three deployed databases restored on MySQL 8.4.13 (Windows package 8.4.13.1). SQL counted 11 account tables, 36 character tables and 162 world tables. Using Connector/NET 9.6, AccountCacher and WorldServer started on the isolated instance, and the same synthetic account authenticated twice over local RPC. A separate clean build with Connector/NET 26.10 passed the public quest, archive, client-data and persistence checks against a restore from Git. The 26.10 build then passed all 21 checks on the private restore. AccountCacher and WorldServer reached readiness, the RPC account fixture logged in twice, and all 2,099 inspected column definitions matched before and after startup. The isolated instance was shut down. At the time of that rehearsal the deployed database ran 8.0.45. The remaining deployment work at rehearsal time included identifying other database clients, provisioning the deployed toolkit Bot Editor account, rotating root and confirming network binding requirements. Rendered dungeon acceptance remains open.
 
 The standalone Bot Editor and toolkit hub use the dedicated `war_bot_editor` account for direct database access. On the private 8.4 restore, the standalone editor rejected an omitted password, connected with the documented grants, and cloned and reopened a synthetic bot. Deployments using older editor builds still need their credentials migrated. See [Bot Editor account grants](https://github.com/Shmerrick/WAR-RE-Toolkit/blob/main/docs/reference/bot-editor.md#local-db-connection-defaults). The Figleaf analysis importer also used an administrator default in older builds. The current toolkit requires explicit importer credentials and a target schema.
 
-On December 6 the remote `master` tip was `28e5fb24` and the audited `RESTART` tip was `9280b506`. They have diverged since `1980c873`. Use `git rev-list --left-right --count origin/master...origin/RESTART` after fetching to refresh the comparison. Commit counts cannot identify which legacy features have equivalent implementations.
+GitHub now points HEAD at main (87d4b457 at promotion). The former master survives at archive/master-2026-12-08 (28e5fb24). To compare the histories after fetching, run git rev-list --left-right --count origin/archive/master-2026-12-08...origin/main.
 
-For a development default, preserve the exact old tip with an archive ref, review the master-only changes still needed, and point contributor instructions and branch rules at the chosen default. For an existing server deployment, rehearse database migration and rollback on a restored copy, then run login, zone transfer, dungeon entry, reward claim and relog against that installation. The Full report covers the configured checkout. A passing report alone does not establish upgrade compatibility or client rendering.
+The December 10 cutover upgraded the local deployment to 8.4.13. Full validation passed on the upgraded database and the standalone Bot Template Viewer authenticated with its dedicated account. See the [service configuration, backup verification and recovery record](../../docs/handoffs/2026-12-10-mysql-cutover.md).
 
 `./tools/validation/Get-BugTrackerSummary.ps1` files every row of
 `docs/INTERNAL_BUG_TRACKER.md` under Open / InProgress / Retest / Resolved / Closed and fails on a

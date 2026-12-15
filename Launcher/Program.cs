@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Windows.Forms;
 
 namespace Launcher
@@ -17,7 +18,21 @@ namespace Launcher
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new LauncherForm());
+            using (var form = new LauncherForm())
+            {
+                if (args.Length == 1 && args[0] == "--local-playtest-login")
+                {
+                    if (!Console.IsInputRedirected)
+                        return;
+                    using (var input = new BinaryReader(Console.OpenStandardInput()))
+                    {
+                        string user = input.ReadString();
+                        string password = input.ReadString();
+                        form.Shown += async (sender, e) => await form.LoginLocallyAsync(user, password);
+                    }
+                }
+                Application.Run(form);
+            }
         }
     }
 }

@@ -1,0 +1,13 @@
+{
+  "name": "Create a Dwarf on an empty test account and enter Nordland",
+  "steps": [
+    { "text": "Choose a Race", "guard": "The Realm of Order", "action": "click", "point": [0.24, 0.69] },
+    { "text": "Choose a Career", "guard": "Dwarf", "action": "click", "point": [0.59, 0.71], "settleMs": 1800 },
+    { "text": "Ironbreaker", "guard": "Choose a Career", "region": [0.3, 0, 1, 0.18], "action": "click", "point": [0.186, 0.924] },
+    { "text": "Random Name", "guard": "Done", "action": "click" },
+    { "text": "Done", "guard": "Random Name", "action": "click" },
+    { "text": "Play", "guard": "Servers", "action": "click" },
+    { "text": "Nordland", "guard": "Loading", "action": "observe" },
+    { "text": "Nordland", "absent": "Loading", "region": [0.4, 0, 1, 0.4], "action": "observe" }
+  ]
+}

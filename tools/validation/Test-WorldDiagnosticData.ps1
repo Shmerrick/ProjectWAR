@@ -35,6 +35,20 @@ function Read-HealthQuery([string]$Sql) {
 }
 try {
  $connection.Open()
+ $starts = @(Read-HealthQuery @'
+SELECT c.Realm, COUNT(DISTINCT c.CareerLine) AS Careers
+FROM characterinfo c
+JOIN characterinfo origin ON origin.Realm = c.Realm
+ AND ((origin.CareerLine = 9 AND origin.Realm = 1 AND origin.ZoneId = 106)
+   OR (origin.CareerLine = 13 AND origin.Realm = 2 AND origin.ZoneId = 100))
+WHERE c.CareerLine BETWEEN 1 AND 24
+ AND (c.Region,c.ZoneId,c.WorldX,c.WorldY,c.WorldZ,c.WorldO,c.RallyPt)
+   = (origin.Region,origin.ZoneId,origin.WorldX,origin.WorldY,origin.WorldZ,origin.WorldO,origin.RallyPt)
+GROUP BY c.Realm ORDER BY c.Realm
+'@)
+ if ($starts.Count -ne 2 -or $starts[0].Careers -ne 12 -or $starts[1].Careers -ne 12) {
+     throw 'Expected all 24 career templates to use their realm start, facing and initial rally point.'
+ }
  $liveSchema=@(Read-HealthQuery 'SHOW COLUMNS FROM zone_taxis')
  $archiveSchema=@(Read-HealthQuery 'SHOW COLUMNS FROM zone_taxis_unresolved')
  if($liveSchema.Count -ne $archiveSchema.Count){throw 'Taxi archive schema column count differs'}

@@ -1,0 +1,25 @@
+{
+  "name":"Foul Mouf party targeting and ability smoke test",
+  "phases":[
+    {"name":"Confirm staged party","eachGuest":true,
+      "leader":[{"action":"observe","text":"{guest}","region":[0,0.05,0.5,0.8],"guard":"Mount Gunbad"}],
+      "member":[{"action":"observe","text":"{leader}","region":[0,0.05,0.5,0.8],"guard":"Mount Gunbad"}]},
+    {"name":"Tank acquires Foul Mouf","Tank":[
+      {"action":"key","key":"Tab","milliseconds":60,"text":"{self}","region":[0,0,0.5,0.45],"guard":"Mount Gunbad"},
+      {"action":"observe","text":"Foul Mouf","region":[0.25,0,0.75,0.35]}],
+      "all":[{"action":"observe","text":"{self}","region":[0,0,0.5,0.45],"guard":"Mount Gunbad"}]},
+    {"name":"Select role targets","Damage":[
+      {"action":"partyCommand","verb":"assist","character":"{tank}","text":"{self}","region":[0,0,0.5,0.45]},
+      {"action":"observe","text":"Foul Mouf","region":[0.25,0,0.75,0.35]}],
+      "Healer":[
+      {"action":"click","text":"{tank}","region":[0,0.05,0.5,0.8],"guard":"Mount Gunbad"},
+      {"action":"observe","text":"{tank}","region":[0.25,0,0.75,0.35]}],
+      "Tank":[{"action":"observe","text":"Foul Mouf","region":[0.25,0,0.75,0.35]}]},
+    {"name":"Use hotbar slot one and verify target remains visible","Healer":[
+      {"action":"key","key":"1","milliseconds":60,"text":"{tank}","region":[0.25,0,0.75,0.35]},
+      {"action":"observe","text":"{tank}","region":[0.25,0,0.75,0.35]}],
+      "all":[
+      {"action":"key","key":"1","milliseconds":60,"text":"Foul Mouf","region":[0.25,0,0.75,0.35]},
+      {"action":"observe","text":"Foul Mouf","region":[0.25,0,0.75,0.35]}]}
+  ]
+}
