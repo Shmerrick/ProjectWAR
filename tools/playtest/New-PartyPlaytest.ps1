@@ -15,6 +15,9 @@ if (!$Roles) { $Roles = @('Tank') + @('Damage') * ($Characters.Count - 1) }
 if ($Roles.Count -ne $Characters.Count) { throw 'Specify one role for each character.' }
 $file = Get-Item -LiteralPath $Scenario
 $scenarioData = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($scenarioData.requiresSingleTank -and @($Roles -eq 'Tank').Count -ne 1) {
+    throw 'This scenario requires exactly one tank.'
+}
 if (!$scenarioData.name -or !$scenarioData.phases -or $scenarioData.phases.Count -gt 64) { throw 'Expected a named scenario with 1 to 64 phases.' }
 $root = Get-Item -LiteralPath $SharedRoot
 if (!$root.PSIsContainer) { throw 'SharedRoot must be a directory accessible to each participant.' }

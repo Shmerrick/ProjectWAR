@@ -282,7 +282,7 @@ Get-Process | Where-Object { $_.Name -match 'AccountCacher|LauncherServer|LobbyS
 
 ## Developer Documentation
 
-See [current build, SQL deployment and playtest status](docs/STATUS.md). The development branch is main. The former master is archived at archive/master-2026-12-08.
+See [current build, SQL deployment and playtest status](docs/STATUS.md). Base changes on `main` and push a topic branch for review. ProjectWAR accepts updates to protected `main` through pull requests. See [validation and publication](AGENTS.md#validation-and-publication). The former master is archived at archive/master-2026-12-08.
 Apply incremental scripts 00–38 in order before starting the updated server. Migration 38 gives new Order characters the Empire start in Nordland and new Destruction characters the Chaos start in Norsca, including their facing and initial rally point. WorldServer loads these templates at startup. See [Mythic's New User Journey notes](docs/patch-notes/1.3.2.md#new-user-journey).
 
 Migration 14 restores

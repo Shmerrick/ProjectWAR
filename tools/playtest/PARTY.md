@@ -23,7 +23,7 @@ The workers confirm their own names and staging zone, invite each guest in turn,
 
 ## Run the Foul Mouf combat smoke test
 
-Stage an existing party within targeting and ability range of Foul Mouf in the Stage III public quest **The Squig Nursery** in Mount Gunbad. This is a separate test from the Gunbad Nursery portal. Face the tank toward Foul Mouf so one Tab selects him. Assign one tank and bind hotbar key 1 to an appropriate offensive ability for tank and damage characters and a friendly heal for the healer. The preset expects the selected target's name near the upper center. Create a fresh run, then join from each desktop as above.
+Stage an existing party within targeting and ability range of Foul Mouf in the Stage III public quest **The Squig Nursery** in Mount Gunbad. This is a separate test from the Gunbad Nursery portal. Face the tank toward Foul Mouf so one Tab selects him. Assign one tank and bind hotbar key 1 to an appropriate offensive ability for tank and damage characters and a friendly heal for the healer. The preset looks for party names in the left 35% of the screen and the selected target in the upper 35%, between 35% and 75% of the screen width. Keep those regions separate when adapting the preset to your HUD. Create a fresh run, then join from each desktop as above.
 
 ~~~powershell
 $run = .\tools\playtest\New-PartyPlaytest.ps1 -SharedRoot '\\QA-PC\WARTests' -Characters Thorgrim,Alrika,Borin -Roles Tank,Healer,Damage -Scenario .\tools\playtest\plans\gunbad-combat.json
@@ -35,7 +35,7 @@ Damage workers assist only after the tank sees Foul Mouf. The healer selects the
 
 Open `result.json` in the run directory for the verdict and run mode. A failure records the first reporting character, phase and reason. Match roster indices in `manifest.json` to each phase's `evidence-N/vision.jsonl` and screenshots. After a failure, restage the characters and create a fresh run. Preserve failed runs for comparison.
 
-Run the following from the checkout for the lightweight regression. It starts independent PowerShell workers, generates synthetic HUD frames and exercises the actual OCR path. It covers a delayed join, party formation, one guest missing the destination, and three combat roles. It prints the evidence paths.
+Run the following from the checkout for the lightweight regression. It starts independent PowerShell workers, generates synthetic HUD frames and exercises the actual OCR path. It covers a delayed join, party formation, one guest missing the destination, three combat roles, and a healer with the tank visible only in the party list. It prints the evidence paths.
 
 ~~~powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/playtest/Test-PartyPlaytest.ps1
