@@ -50,6 +50,13 @@ Checkpoint: you should see folders like `deps/zones/zone001/`.
 
 ### Optional: Generate LOS Data Natively
 
+September 15 candidate: 212 of 223 Figleaf targets generate from the current client
+extraction. Eleven fail on missing references; three additional source zones lack
+Figleaf metadata. See the [LOS guide](docs/los/README.md) and its canonical client
+evidence link for coverage, validation and remaining limits. Latest follow-up
+checks and publication are pending; this is not a deployed replacement set.
+
+
 Figleaf supplies part of the metadata consumed by this pipeline; its format is only
 partially decoded. Consult the [canonical Figleaf findings](../WAR-RE-Toolkit/RE_FINDINGS/world/figleaf_status.md)
 and [LOS comparison scope](docs/los/occ-re-notes.md) before extending the generator.
@@ -64,7 +71,7 @@ If you want the repo to generate `los/*.bin` natively from an extracted WAR clie
    - `assetdb/figleaf.db`
    - `assetdb/`
    - `zones/`
-   - raw zone terrain inputs such as `terrain.pcx`, `offset.pcx`, and `sector.dat` for the zones you want to build
+   - zone inputs `terrain.pcx`, `offset.pcx`, `sector.dat`, `nifs.csv`, `fixtures.csv` and `water.xml` for every requested zone; `holemap.pcx` is optional
 2. Set these environment variables before building:
    - `PROJECTWAR_GENERATE_LOS=1`
    - `PROJECTWAR_EXTRACTED_ROOT=C:\path\to\WAR_extracted`
@@ -76,7 +83,7 @@ This will:
 - regenerate `bin/Release/los/` from the extracted client data
 - skip copying `deps/los`
 
-If your extracted client only has partial zone terrain data, native LOS generation will only work for the zones that still have those raw terrain files. In that case, use `PROJECTWAR_LOS_ZONE` to test one zone at a time or keep the existing `deps/los` fallback.
+Generation reports actual coverage and fails if any requested zone cannot be generated. Missing source data is not filled from prebuilt water. The build integration explicitly overwrites generated files; direct CLI replacement requires `--overwrite`. Review isolated output before deploying a partial set.
 
 Manual example:
 
@@ -89,7 +96,7 @@ msbuild ProjectWAR.sln /p:Configuration=Release /p:Platform=x64
 Direct tool usage:
 
 ```powershell
-bin\Release\LosBuilder.exe generate --input-root C:\Users\Admin\Downloads\myps --output-root bin\Release\los
+bin\Release\LosBuilder.exe generate --input-root C:\Users\Admin\Downloads\myps --output-root C:\temp\los
 ```
 
 Inspect shipped or generated LOS binaries:
@@ -99,7 +106,9 @@ bin\Release\LosBuilder.exe inspect --input-bin bin\Release\los\280.bin
 bin\Release\LosBuilder.exe compare --left-bin bin\Release\los\280.bin --right-bin C:\temp\los\280.bin
 ```
 
-Reverse-engineering notes for the shipped `OCC` format are tracked in [docs/los/occ-re-notes.md](docs/los/occ-re-notes.md).
+`compare` returns 0 for byte-identical files and 2 for differences. Prebuilt OCC files are comparison evidence, not retail ground truth.
+
+Reverse-engineering notes for the prebuilt `OCC` format are tracked in [docs/los/occ-re-notes.md](docs/los/occ-re-notes.md).
 
 ### 2. Create and import databases
 

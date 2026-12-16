@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 namespace LosBuilder.Generation
@@ -7,6 +9,7 @@ namespace LosBuilder.Generation
     internal sealed class AssetIndex
     {
         private readonly Dictionary<string, string> _lookup = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> _ambiguous = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
 
         public static AssetIndex Build(string assetDbRoot, System.Action<string> info)
         {
@@ -54,9 +57,15 @@ namespace LosBuilder.Generation
         {
             foreach (string key in BuildCandidates(fullPath))
             {
-                if (key == null || _lookup.ContainsKey(key))
+                if (key == null)
                     continue;
-
+                string existing;
+                if (_lookup.TryGetValue(key, out existing))
+                {
+                    if (!existing.Equals(fullPath, System.StringComparison.OrdinalIgnoreCase) && !IdenticalFiles(existing, fullPath))
+                        _ambiguous[key] = existing + " and " + fullPath;
+                    continue;
+                }
                 _lookup[key] = fullPath;
             }
         }
@@ -68,7 +77,20 @@ namespace LosBuilder.Generation
                 return false;
 
             string normalized = NormalizeLookupKey(candidate);
+            string ambiguity;
+            if (normalized != null && _ambiguous.TryGetValue(normalized, out ambiguity))
+                throw new InvalidDataException("Ambiguous NIF asset name '" + candidate + "': " + ambiguity);
             return normalized != null && _lookup.TryGetValue(normalized, out resolvedPath);
+        }
+
+        private static bool IdenticalFiles(string left, string right)
+        {
+            if (new FileInfo(left).Length != new FileInfo(right).Length)
+                return false;
+            using (SHA256 hash = SHA256.Create())
+            using (FileStream leftStream = File.OpenRead(left))
+            using (FileStream rightStream = File.OpenRead(right))
+                return hash.ComputeHash(leftStream).SequenceEqual(hash.ComputeHash(rightStream));
         }
 
         private static IEnumerable<string> BuildCandidates(string value)
@@ -87,23 +109,8 @@ namespace LosBuilder.Generation
             if (!string.IsNullOrWhiteSpace(stripped) && !stripped.Equals(fileName, System.StringComparison.OrdinalIgnoreCase))
                 yield return stripped;
 
-            string collisionVariant = InsertCollisionSuffix(fileName);
-            if (collisionVariant != null)
-            {
-                yield return collisionVariant;
-
-                string strippedCollision = StripAssetPrefix(collisionVariant);
-                if (!string.IsNullOrWhiteSpace(strippedCollision) && !strippedCollision.Equals(collisionVariant, System.StringComparison.OrdinalIgnoreCase))
-                    yield return strippedCollision;
-            }
-        }
-
-        private static string InsertCollisionSuffix(string fileName)
-        {
-            if (string.IsNullOrWhiteSpace(fileName) || !fileName.EndsWith(".nif", System.StringComparison.OrdinalIgnoreCase) || fileName.IndexOf("_collision", System.StringComparison.OrdinalIgnoreCase) >= 0)
-                return null;
-
-            return Path.GetFileNameWithoutExtension(fileName) + "_collision.nif";
+            // Only register names actually supplied by this asset. Inventing a
+            // _collision alias here let a visual mesh shadow a real collision file.
         }
 
         private static string StripAssetPrefix(string fileName)

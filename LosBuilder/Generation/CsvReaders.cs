@@ -12,12 +12,12 @@ namespace LosBuilder.Generation
             Dictionary<int, ZoneNifRecord> results = new Dictionary<int, ZoneNifRecord>();
 
             if (!File.Exists(path))
-                return results;
+                throw new FileNotFoundException("Missing zone NIF table.", path);
 
             foreach (string[] columns in ReadRows(path))
             {
                 if (columns.Length < 8)
-                    continue;
+                    throw new InvalidDataException("Incomplete NIF row in " + path);
 
                 int id = ParseInt(columns, 0);
                 if (id <= 0)
@@ -41,12 +41,12 @@ namespace LosBuilder.Generation
             List<ZoneFixtureRecord> results = new List<ZoneFixtureRecord>();
 
             if (!File.Exists(path))
-                return results;
+                throw new FileNotFoundException("Missing zone fixture table.", path);
 
             foreach (string[] columns in ReadRows(path))
             {
                 if (columns.Length < 19)
-                    continue;
+                    throw new InvalidDataException("Incomplete fixture row in " + path);
 
                 int id = ParseInt(columns, 0);
                 if (id <= 0)
@@ -61,7 +61,7 @@ namespace LosBuilder.Generation
                     Y = ParseFloat(columns, 4),
                     Z = ParseFloat(columns, 5),
                     A = ParseInt(columns, 6),
-                    ScalePercent = ParseFloat(columns, 7, 100f),
+                    ScalePercent = ParseFloat(columns, 7),
                     Collide = ParseInt(columns, 8),
                     UniqueId = ParseInt(columns, 14),
                     AxisAngleRadians = ParseFloat(columns, 15),
@@ -90,23 +90,25 @@ namespace LosBuilder.Generation
         private static int ParseInt(string[] columns, int index)
         {
             if (index >= columns.Length)
-                return 0;
+                throw new InvalidDataException("Missing CSV integer column " + index);
 
             int value;
-            int.TryParse(columns[index], NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+            if (!int.TryParse(columns[index], NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+                throw new InvalidDataException("Invalid CSV integer at column " + index + ": " + columns[index]);
             return value;
         }
 
-        private static float ParseFloat(string[] columns, int index, float defaultValue = 0f)
+        private static float ParseFloat(string[] columns, int index)
         {
             if (index >= columns.Length)
-                return defaultValue;
+                throw new InvalidDataException("Missing CSV float column " + index);
 
             float value;
-            if (float.TryParse(columns[index], NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+            if (float.TryParse(columns[index], NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+                && !float.IsNaN(value) && !float.IsInfinity(value))
                 return value;
 
-            return defaultValue;
+            throw new InvalidDataException("Invalid CSV float at column " + index + ": " + columns[index]);
         }
     }
 }

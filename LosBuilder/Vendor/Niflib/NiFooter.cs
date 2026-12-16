@@ -41,7 +41,7 @@ namespace Niflib
 		{
 			if (file.Header.Version >= eNifVersion.v3_3_0_13)
 			{
-				uint num = reader.ReadUInt32();
+				uint num = reader.ReadBoundedCount(4, "roots");
 				this.RootNodes = new NiRef<NiObject>[num];
 				int num2 = 0;
 				while ((long)num2 < (long)((ulong)num))

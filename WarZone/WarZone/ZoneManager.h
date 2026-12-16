@@ -30,8 +30,11 @@ struct Zone
 	KDTreeCPU *kd_tree;
 	KDTreeCPU *kd_tree_water;
 public:
-	Zone() 
-		: Terrain(0){}
+	Zone()
+		: RegionID(0), ZoneID(0), VertexCount(0), OffsetX(0), OffsetY(0),
+		Terrain(nullptr), Holemap(nullptr), TerrainWidth(0), TerrainHeight(0),
+		HolemapWidth(0), HolemapHeight(0), TriangleCount(0), FixtureCount(0),
+		IndexSize(0), kd_tree(nullptr), kd_tree_water(nullptr) {}
 };
 
 class ZoneManager

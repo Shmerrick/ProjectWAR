@@ -31,7 +31,6 @@ namespace LosBuilder.Generation
             }
 
             BuildOptions parsed = new BuildOptions();
-            parsed.Overwrite = true;
 
             if (args[0].Equals("generate", StringComparison.OrdinalIgnoreCase))
             {

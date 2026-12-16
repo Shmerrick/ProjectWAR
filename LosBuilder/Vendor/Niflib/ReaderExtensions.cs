@@ -44,6 +44,14 @@ namespace Niflib
     /// </summary>
     public static class ReaderExtensions
     {
+        internal static uint ReadBoundedCount(this BinaryReader reader, int minimumBytes, string field)
+        {
+            uint count = reader.ReadUInt32();
+            if (count > int.MaxValue || count > (reader.BaseStream.Length - reader.BaseStream.Position) / minimumBytes)
+                throw new InvalidDataException("NIF " + field + " count exceeds the containing stream.");
+            return count;
+        }
+
         /// <summary>
         /// Read a Boolean from the Stream Depending on Nif Version
         /// </summary>
