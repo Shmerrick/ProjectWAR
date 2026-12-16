@@ -28,7 +28,9 @@ namespace LosBuilder.Generation
                     Id = id,
                     TextualName = columns[1],
                     FileName = columns[2],
-                    Collide = ParseInt(columns, 7)
+                    Collide = ParseInt(columns, 7),
+                    MinAngle = ParseInt(columns, 9),
+                    MaxAngle = ParseInt(columns, 10)
                 };
             }
 

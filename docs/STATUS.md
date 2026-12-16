@@ -173,6 +173,14 @@ claims below have not been re-audited after the latest extraction.
 
 On December 16 the September native-LOS work (about 1,050 lines, found uncommitted in a toolkit worktree) was merged to `main` with a rebuilt `WorldServer/WarZone64.dll`, completing [roadmap milestone M3](ROADMAP.md#m3-land-the-native-line-of-sight-work). The rebuild fixes terrain LOS in the 99 deployed zones without a holemap, which read an empty buffer, and stops a per-sample console `printf` on every LOS query. Geometry results are unchanged across 21,000 compared rays. The server still loads the prebuilt LOS files; generated data is not deployed. See the [LOS guide](los/README.md#runtime-dll-december-16-2026).
 
+Later on December 16 the generator was corrected. It had reflected every fixture through its own
+origin (Y handedness, BUG-004) and chose collision by NIF invisibility flags, with no door
+surfaces. It now follows the client's `collidee`, `nopick` and `doorNNN` nodes. All 223 Figleaf
+zones generate (BUG-006), the output matches the prebuilt files fixture by fixture apart from
+three documented differences, and creature positions captured from the live server in Bastion Stair (1,601) and
+Mount Gunbad (7,834) are supported as well by the generated floors as by the prebuilt ones. See
+[the comparison](los/README.md#comparison-with-the-prebuilt-files).
+
 Native LOS generation is implemented in `LosBuilder`. All four structural parity gaps vs. the shipped `bin/Release/los/*.bin` files are resolved for zone 280:
 
 - Region offsets: match (figleaf.db cell size is 8192 units, shift is `<< 13`)
@@ -182,8 +190,8 @@ Native LOS generation is implemented in `LosBuilder`. All four structural parity
 
 Zone 280 triangle hash matches shipped exactly (`0xBAAEA5D12555DEB1`).
 
-Remaining gaps:
-- Vertex position precision: ~16-unit max Y error from NIF world-matrix accumulation. Topology is correct.
+Remaining gaps, as recorded then (all three were later closed; see the paragraph above):
+- Vertex position precision: ~16-unit max Y error. This was a Y reflection of each fixture, not precision (BUG-004).
 - Water generation: zone 280 has no `water.xml` in current extracted data; file-size difference vs. shipped is exactly one water chunk (136 bytes).
 - Multi-zone coverage: only zone 280 has all required source files in the current extraction.
 

@@ -51,6 +51,7 @@
   <ItemGroup>
     <Compile Include="Generation\AssetIndex.cs" />
     <Compile Include="Generation\BuildOptions.cs" />
+    <Compile Include="Generation\CollisionSelector.cs" />
     <Compile Include="Generation\CsvReaders.cs" />
     <Compile Include="Generation\FigleafMetadataReader.cs" />
     <Compile Include="Generation\LosGenerator.cs" />

@@ -17,6 +17,10 @@ namespace LosBuilder.Generation
         public string TextualName { get; set; }
         public string FileName { get; set; }
         public int Collide { get; set; }
+
+        /// <summary>nifs.csv MinAngle and MaxAngle, degrees: the heading range the editor may give an instance.</summary>
+        public int MinAngle { get; set; }
+        public int MaxAngle { get; set; }
     }
 
     internal sealed class ZoneFixtureRecord
