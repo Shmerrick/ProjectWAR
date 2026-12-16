@@ -350,4 +350,4 @@ Background in [`docs/LOTD_GLYPHS_AND_TOMBS.md`](../../docs/LOTD_GLYPHS_AND_TOMBS
 
 ## Native LOS checks
 
-`Test-LosBuilder.ps1` checks generator failure handling and the supplied client NIF corpus. `verify_native_los.py` validates OCC data and probes WarZone64 with synthetic and selected real zones. See the [LOS guide](../../docs/los/README.md) for commands and the canonical source evidence. Final follow-up validation remains pending at the September 15 checkpoint.
+`Test-LosBuilder.ps1` checks generator failure handling and every client NIF under `C:/Users/Admin/Downloads/myps/assetdb` (override with `-AssetDbRoot`; `-WorkRoot` holds its check program). `Test-NativeLos.ps1` runs `verify_native_los.py` with the committed `WorldServer/WarZone64.dll` against the deployed `bin/Release/los` files: synthetic edge cases, then blocked rays and height probes in six real zones. Both run in the Full suite. See the [LOS guide](../../docs/los/README.md) for commands, the December 16 runtime comparison and the canonical source evidence.
