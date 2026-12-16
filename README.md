@@ -22,7 +22,7 @@ Your local launcher/client connects to these services on `127.0.0.1` (your own m
 
 ## Automated game and dungeon testing
 
-From a configured checkout, run `./tools/validation/Invoke-AllValidation.ps1 -Build` for the full Release suite. Add `-Suite Dungeons` for a shorter run covering both realms, dungeon progression, rewards, client data and persistence. Each run writes a readable summary, JSON and per-check logs. Windows Task Scheduler can run the same checks daily without an AI session. See [unattended testing and reports](tools/validation/README.md#unattended-testing-and-reports).
+From a configured checkout, run `./tools/validation/Invoke-AllValidation.ps1 -Build` for the full Release suite. Add `-Suite Dungeons` for a shorter run covering both realms, dungeon progression, rewards, client data and persistence. Each run writes a readable summary, JSON and per-check logs. See [saved test reports](tools/validation/README.md#saved-test-reports).
 
 For rendered tests, see [local vision setup](tools/validation/README.md#rendered-playtests-with-local-machine-vision) and [multi-PC Gunbad scenarios](tools/playtest/PARTY.md).
 

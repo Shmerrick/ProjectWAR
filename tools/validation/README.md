@@ -47,22 +47,20 @@ For model-directed dungeon exploration, explicitly select `-Controller Agent` an
 
 For a human-driven run, select `-Controller Guided` and record each outcome at the console.
 
-## Unattended testing and reports
+## Saved test reports
 
 Run these commands from the checkout with the configured Release MySQL databases available, client exports in their configured locations, and the sister toolkit alongside ProjectWAR. The persistence tests write disposable fixture rows and check that the reserved keys are unused. Use the local testing databases. The runner starts no game client and uses no AI calls.
 
 ```powershell
-# Run on demand and keep reports alongside scheduled runs
+# Keep reports somewhere durable instead of %TEMP%
 $reports = Join-Path $env:LOCALAPPDATA 'ProjectWAR/TestReports'
 ./tools/validation/Invoke-AllValidation.ps1 -Build -Suite Dungeons -ReportRoot $reports
 ./tools/validation/Invoke-AllValidation.ps1 -Build -ReportRoot $reports
-
-# Install or update a daily task. Times use the computer's local clock.
-./tools/validation/Register-GameTestTask.ps1 -Suite Full -At 19:00
-Get-ScheduledTaskInfo -TaskName ProjectWAR-Full-Tests
 ```
 
-The scheduled task builds first, runs under the signed-in user and writes a new directory under `%LOCALAPPDATA%/ProjectWAR/TestReports`. Open the newest directory's `summary.txt` for the result and paths to failing logs. `summary.json` includes exit codes, elapsed time and checkout HEAD. An on-demand run without `-ReportRoot` uses `%TEMP%`. Exit code 0 means every selected check passed. A build failure skips tests and records the reason. Runs under the same account share a lock so they cannot use the same fixture simultaneously. To pause daily runs, use `Disable-ScheduledTask -TaskName ProjectWAR-Full-Tests`.
+Each run writes a new directory under the report root. Open the newest directory's `summary.txt` for the result and paths to failing logs. `summary.json` includes exit codes, elapsed time and checkout HEAD. An on-demand run without `-ReportRoot` uses `%TEMP%`. Exit code 0 means every selected check passed. A build failure skips tests and records the reason. Runs under the same account share a lock so they cannot use the same fixture simultaneously.
+
+There is no scheduled run. A daily task (`ProjectWAR-Full-Tests`, added December 6) was removed on December 16: it rebuilt into the `bin/Release` the server runs from, built whichever branch was checked out, and nothing reported its failures. Run the suite before and after each change instead (`AGENTS.md`).
 
 The Dungeons profile replays public quests, transitions, combat effects and reward claims with headless server objects. It checks client exports and archived placements and exercises database persistence. The Full profile includes those checks and discovers every other `Test-*.ps1` in this directory. Neither profile currently drives the rendered client through login, navigation and complete autonomous lair fights.
 
