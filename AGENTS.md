@@ -7,8 +7,10 @@ This file is the single source of truth for repository-specific AI-agent instruc
 Run `tools/validation/Get-BugTrackerSummary.ps1` for the current open / in-progress /
 awaiting-retest ledger, and `tools/validation/Invoke-AllValidation.ps1 -Build` to confirm the
 build and every automated check before and after a change. The current incremental SQL series
-is 00–38. Earlier numbered series were folded into the base dumps.
-Read [the current verification report](docs/STATUS.md) before the historical handoffs below.
+is 00–38. Earlier numbered series were folded into the base dumps on 2026-09-09, so a migration
+number in a document older than that refers to the folded series, not to a file in `Database/`.
+Read [the current verification report](docs/STATUS.md) and [the roadmap](docs/ROADMAP.md) before
+the historical handoffs below. Work on the lowest-numbered roadmap milestone that can make progress.
 
 Then read, in this order (newest first; a later document corrects an earlier one, never the reverse):
 
@@ -40,6 +42,25 @@ Then read, in this order (newest first; a later document corrects an earlier one
 - Start from current `main`. When publishing, review the staged diff, run `git diff --cached --check`, push a topic branch and open a pull request targeting `main`. The [Safe ruleset](https://github.com/Shmerrick/ProjectWAR/rules/14118271) permits administrators to update the default branch through pull requests only.
 - Use the authorized account for the task. Keep credentials, private dumps, recordings and generated test reports outside Git. Preserve branch protection and read-only Actions defaults during publication.
 - Verify the remote branch against the tested commit. Report the PR and merge status separately. For cross-repository work, follow each checkout's rules and report each commit and destination.
+
+## Session discipline
+
+These rules come from the December 2026 review of agent work (outages lost sessions, evidence
+lived in `%TEMP%`, and a September worktree sat uncommitted for three months).
+
+- **Attribute AI work.** Every commit an AI agent writes ends with a `Co-Authored-By:` trailer
+  naming the agent and model, so history separates agent work from the owner's.
+- **One topic per pull request.** Keep migrations, gameplay code, tools and documentation in
+  separate commits, and split a change that touches more than one system into separate PRs.
+  A 100-file PR cannot be reviewed or bisected.
+- **Nothing lives only in a working tree.** Before a session ends, commit unfinished work to a
+  topic branch and push it. Do not create worktrees inside gitignored folders of either
+  repository.
+- **Keep cited evidence out of `%TEMP%`.** Reports, logs and screenshots that a document links
+  to go under `%LOCALAPPDATA%/ProjectWAR/Evidence/<date>-<topic>/`. `%TEMP%` is for disposable
+  copies only: client copies, rehearsal databases, scratch builds. Delete them when done.
+- **"Blocked" names what it waits for.** Say which roadmap milestone waits on which person,
+  machine or decision, then continue with the next milestone that can progress.
 
 ## Baseline Repository Rules
 
