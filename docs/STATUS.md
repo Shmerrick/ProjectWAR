@@ -20,6 +20,8 @@ Before cutover on December 10, the Release connection returned **8.0.45** from `
 
 The December 14 tracker has **260 rows**. Of these, 55 are open, 34 in progress, 90 awaiting retest, 74 resolved and 7 closed. Run the tracker summary for current counts. The [playtest checklist](PLAYTEST_CHECKLIST.md) covers the earlier October cohort.
 
+Priorities are ordered in the [roadmap](ROADMAP.md) (proposed December 16).
+
 On December 16, WorldServer's `System.Text.Json` and its companion packages (`System.Text.Encodings.Web`, `Microsoft.Bcl.AsyncInterfaces`, `System.IO.Pipelines`, `Microsoft.Extensions.DependencyModel`) moved from 10.0.3 to 10.0.16. Their assembly versions change with each patch (10.0.0.3 to 10.0.0.16), so the pinned `Version=` in each project reference must change with the package. Otherwise MSBuild silently keeps the old DLL. This closes the two high-severity denial-of-service alerts CVE-2026-136570 and CVE-2026-128145.
 
 Run `./tools/validation/Invoke-AllValidation.ps1 -Build` and `./tools/validation/Get-BugTrackerSummary.ps1` from the repository root to reproduce the automated checks. Toolkit build and test results are maintained in the [sister repository checkpoint](https://github.com/Shmerrick/WAR-RE-Toolkit/blob/main/CHECKPOINT.md).
@@ -168,6 +170,8 @@ zone 280 results, not a new full-install validation. Figleaf is partially decode
 [the toolkit evidence and limits](../../WAR-RE-Toolkit/RE_FINDINGS/world/figleaf_status.md)
 and [the LOS dependency note](los/occ-re-notes.md). Historical extraction-availability
 claims below have not been re-audited after the latest extraction.
+
+Unmerged work (found 2026-12-16): about 1,050 lines of September native-LOS changes, including Niflib static geometry, `Test-LosBuilder.ps1` and `verify_native_los.py`, were never committed. They sat in a worktree inside the toolkit's ignored `hash_workspace/`. They are now preserved on the `codex/native-los-20260914` branch, which is unreviewed and based on `de01aed1`. Landing them is [roadmap milestone M3](ROADMAP.md#m3-land-the-native-line-of-sight-work).
 
 Native LOS generation is implemented in `LosBuilder`. All four structural parity gaps vs. the shipped `bin/Release/los/*.bin` files are resolved for zone 280:
 
