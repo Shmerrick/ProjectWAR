@@ -87,7 +87,7 @@ namespace Niflib
 			}
 			if (base.Version >= eNifVersion.v20_2_0_5)
 			{
-				this.MaterialNames = new NiString[reader.ReadUInt32()];
+				this.MaterialNames = new NiString[reader.ReadBoundedCount(8, "materials")];
 				for (int i = 0; i < this.MaterialNames.Length; i++)
 				{
 					this.MaterialNames[i] = new NiString(file, reader);

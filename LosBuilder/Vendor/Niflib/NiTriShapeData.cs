@@ -59,7 +59,8 @@ namespace Niflib
 			{
 				this.HasTriangles = reader.ReadBoolean(Version);
 			}
-			if (base.Version <= eNifVersion.v10_0_1_2 || this.HasTriangles || base.Version >= eNifVersion.v10_0_1_3)
+			this.Triangles = new Triangle[0];
+			if (base.Version <= eNifVersion.v10_0_1_2 || this.HasTriangles)
 			{
 				this.Triangles = new Triangle[(int)this.NumTriangles];
 				this.HasTriangles = this.Triangles.Length > 0;

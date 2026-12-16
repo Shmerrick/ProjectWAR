@@ -270,7 +270,8 @@ namespace Niflib.Extensions
                 var scale = Matrix.CreateScale(current.Scale);
                 var translate = Matrix.CreateTranslation(current.Translation.X, current.Translation.Y, current.Translation.Z);
                 var localMatrix = Matrix.Multiply(Matrix.Multiply(scale, current.Rotation), translate);
-                worldMatrix = Matrix.Multiply(localMatrix, worldMatrix);
+                // System.Numerics uses row vectors: leaf local first, then parents.
+                worldMatrix = Matrix.Multiply(worldMatrix, localMatrix);
 #endif
 				
 				current = current.Parent;

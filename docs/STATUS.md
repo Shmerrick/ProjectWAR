@@ -171,7 +171,7 @@ zone 280 results, not a new full-install validation. Figleaf is partially decode
 and [the LOS dependency note](los/occ-re-notes.md). Historical extraction-availability
 claims below have not been re-audited after the latest extraction.
 
-Unmerged work (found 2026-12-16): about 1,050 lines of September native-LOS changes, including Niflib static geometry, `Test-LosBuilder.ps1` and `verify_native_los.py`, were never committed. They sat in a worktree inside the toolkit's ignored `hash_workspace/`. They are now preserved on the `codex/native-los-20260914` branch, which is unreviewed and based on `de01aed1`. Landing them is [roadmap milestone M3](ROADMAP.md#m3-land-the-native-line-of-sight-work).
+On December 16 the September native-LOS work (about 1,050 lines, found uncommitted in a toolkit worktree) was merged to `main` with a rebuilt `WorldServer/WarZone64.dll`, completing [roadmap milestone M3](ROADMAP.md#m3-land-the-native-line-of-sight-work). The rebuild fixes terrain LOS in the 99 deployed zones without a holemap, which read an empty buffer, and stops a per-sample console `printf` on every LOS query. Geometry results are unchanged across 21,000 compared rays. The server still loads the prebuilt LOS files; generated data is not deployed. See the [LOS guide](los/README.md#runtime-dll-december-16-2026).
 
 Native LOS generation is implemented in `LosBuilder`. All four structural parity gaps vs. the shipped `bin/Release/los/*.bin` files are resolved for zone 280:
 

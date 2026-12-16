@@ -53,6 +53,10 @@ LOS generation in `LosBuilder` matches the shipped files for zone 280 only. A fu
 
 - Rebase onto `main`, review, build, and merge through a pull request.
 - **Exit:** merged, and `Test-LosBuilder.ps1` runs in the Full suite.
+- **Done December 16, 2026.** Merged with a rebuilt runtime DLL; `Test-LosBuilder.ps1` and
+  `Test-NativeLos.ps1` run in the Full suite. See [the LOS guide](los/README.md#runtime-dll-december-16-2026).
+  Deploying generated LOS data is not part of M3: it waits on the zone-280 vertex difference
+  (BUG-004) and the eleven zones blocked by missing client assets (BUG-006).
 
 ### M4. Known open blockers
 

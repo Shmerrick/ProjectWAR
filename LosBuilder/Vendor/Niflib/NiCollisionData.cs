@@ -37,8 +37,10 @@ namespace Niflib
                 SkipBoundingVolume(reader);
         }
 
-        private static void SkipBoundingVolume(BinaryReader reader)
+        private static void SkipBoundingVolume(BinaryReader reader, int depth = 0)
         {
+            if (depth > 64)
+                throw new InvalidDataException("NIF bounding-volume nesting exceeds 64 levels.");
             uint boundType = reader.ReadUInt32();
             switch (boundType)
             {
@@ -64,15 +66,17 @@ namespace Niflib
                 case 3:
                     break;
                 case 4:
-                    uint childCount = reader.ReadUInt32();
+                    uint childCount = reader.ReadBoundedCount(4, "bounding volumes");
                     for (uint i = 0; i < childCount; i++)
-                        SkipBoundingVolume(reader);
+                        SkipBoundingVolume(reader, depth + 1);
                     break;
                 case 5:
                     SkipVec3(reader);
                     reader.ReadSingle();
                     SkipVec3(reader);
                     break;
+                default:
+                    throw new InvalidDataException("Unsupported NIF bounding-volume type " + boundType + ".");
             }
         }
 

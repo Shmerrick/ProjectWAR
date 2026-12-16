@@ -43,7 +43,7 @@ namespace Niflib
         public NiRangeLODData(NiFile file, BinaryReader reader) : base(file, reader)
 		{
 			this.LODCenter = reader.ReadVector3();
-			uint num = reader.ReadUInt32();
+			uint num = reader.ReadBoundedCount(8, "LOD levels");
 			this.LODLevels = new LODRange[num];
 			int num2 = 0;
 			while ((long)num2 < (long)((ulong)num))

@@ -62,7 +62,7 @@ namespace Niflib
 			}
 			if (this.File.Header.Version >= eNifVersion.v10_0_1_0)
 			{
-				uint num = reader.ReadUInt32();
+				uint num = reader.ReadBoundedCount(4, "extra data");
 				this.ExtraData = new NiRef<NiExtraData>[num];
 				int num2 = 0;
 				while ((long)num2 < (long)((ulong)num))
