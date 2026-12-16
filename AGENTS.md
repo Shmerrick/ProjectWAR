@@ -48,8 +48,6 @@ Then read, in this order (newest first; a later document corrects an earlier one
 These rules come from the December 2026 review of agent work (outages lost sessions, evidence
 lived in `%TEMP%`, and a September worktree sat uncommitted for three months).
 
-- **Attribute AI work.** Every commit an AI agent writes ends with a `Co-Authored-By:` trailer
-  naming the agent and model, so history separates agent work from the owner's.
 - **One topic per pull request.** Keep migrations, gameplay code, tools and documentation in
   separate commits, and split a change that touches more than one system into separate PRs.
   A 100-file PR cannot be reviewed or bisected.
