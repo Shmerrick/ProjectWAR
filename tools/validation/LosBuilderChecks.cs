@@ -28,8 +28,10 @@ internal static class LosBuilderChecks
             string sample = Path.Combine(source, "fixtures", "fi.0.0.or_pvp_banner01.nif");
             CheckNifFailures(sample);
             CheckTransforms(sample);
+            CheckCollisionSelection(Path.Combine(source, "fixtures"));
             int files = 0;
             int geometry = 0;
+            int doorShapes = 0;
             foreach (string path in Directory.EnumerateFiles(source, "*.nif", SearchOption.AllDirectories))
             {
                 try
@@ -45,12 +47,17 @@ internal static class LosBuilderChecks
                             Require(Finite(vertex.X) && Finite(vertex.Y) && Finite(vertex.Z), "NIF world vertices");
                         geometry++;
                     }
+                    FixtureMesh selected = CollisionSelector.Select(file);
+                    foreach (KeyValuePair<int, TriangleCollection> door in selected.Doors)
+                        Require(door.Key >= 1 && door.Key <= 8, "door surfaces are numbered 1-8");
+                    doorShapes += selected.Doors.Count;
                     files++;
                 }
                 catch (Exception ex) { throw new InvalidDataException(path + ": " + ex.Message, ex); }
             }
-            Require(files > 0 && geometry > 0, "nonempty source corpus");
-            Console.WriteLine("PASS: " + files + " client NIFs, " + geometry + " triangle shapes; " + _checks + " assertions.");
+            Require(files > 0 && geometry > 0 && doorShapes > 0, "nonempty source corpus");
+            Console.WriteLine("PASS: " + files + " client NIFs, " + geometry + " triangle shapes, " + doorShapes
+                + " door surfaces; " + _checks + " assertions.");
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
@@ -194,6 +201,23 @@ internal static class LosBuilderChecks
         leaf.Translation = new Vector3(1, 0, 0);
         Vector3 actual = Vector3.Transform(new Vector3(1, 2, 3), leaf.GetWorldMatrixFromNode());
         Require(Vector3.Distance(actual, new Vector3(6, 24, 36)) < 0.0001f, "child transform precedes parent");
+    }
+
+    // Triangle counts the prebuilt OCC files hold for these client models (docs/los/README.md,
+    // "Collision selection"): each pins one rule of CollisionSelector.
+    private static void CheckCollisionSelection(string fixtures)
+    {
+        Func<string, FixtureMesh> select = name => CollisionSelector.Select(ReadNif(File.ReadAllBytes(Path.Combine(fixtures, "fi.0.0." + name + ".nif"))));
+        Func<TriangleCollection, int> count = part => part.Indices.Length;
+
+        Require(count(select("or_hut01").Static) == 364, "static collision is every shape under collidee");
+        Require(count(select("em_building_house02").Static) == 247, "a subtree named nopick is excluded");
+        Require(count(select("or_torch01").Static) == 8, "only the exact name nopick excludes (nopick01 stays)");
+        FixtureMesh merchant = select("em_building_merchant03");
+        Require(merchant.Doors.Count == 1 && count(merchant.Doors[1]) == 222, "door001 holds its hull and visible leaves");
+        FixtureMesh occluder = select("ge_occluder_rectangle01");
+        Require(occluder.IsEmpty, "a NIF without collidee has no collision; its mesh is never substituted");
+        Require(count(select("ge_colplane_sm").Static) == 144, "invisible collision planes collide");
     }
 
     private static bool Finite(float value) { return !float.IsNaN(value) && !float.IsInfinity(value); }

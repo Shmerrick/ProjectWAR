@@ -4,11 +4,13 @@ ProjectWAR's `LosBuilder` generates OCC files from extracted client Figleaf meta
 terrain, fixture placements, NIF meshes and water XML. `WarZone64.dll` consumes the
 result for server LOS queries.
 
-The September 14–15 candidate generates **212 of 223 Figleaf zones**, up from 79.
-The 226 source folders include three zones without Figleaf metadata; eleven other
-zones fail on missing references. See the [canonical client-source finding](https://github.com/Shmerrick/WAR-RE-Toolkit/blob/main/RE_FINDINGS/world/native_los_20260914.md)
-for exact assets, hashes, coverage, validation and unresolved interpretation limits.
-Prebuilt OCC files are comparisons, not retail ground truth.
+Since December 16 it generates **all 223 Figleaf zones**, and the output reproduces the
+prebuilt files fixture by fixture. The three differences are listed under
+[comparison with the prebuilt files](#comparison-with-the-prebuilt-files), and the captures
+from the live server support the generated floors as well as the prebuilt ones. The other 26
+prebuilt files are 32-byte headers with no geometry, for zones the client has no source for.
+See the [canonical client-source finding](https://github.com/Shmerrick/WAR-RE-Toolkit/blob/main/RE_FINDINGS/world/native_los_20260914.md)
+for the September assets, hashes and validation.
 
 ## Generate and verify
 
@@ -43,23 +45,103 @@ The Python check requires Windows x64/Python 3 and writes synthetic test fixture
 only below the scratch root. `--validate-all` structurally checks every OCC file
 in the output folder; repeat `--zone` to select native runtime probes.
 
-## Candidate status
+## Fixture orientation
 
-All 8,218 client NIFs and 50,229 shapes passed static-read/index/finite-vertex checks.
-All 212 outputs passed source terrain/hole/water-coordinate comparisons and OCC
-structural checks. Native checks covered seven real zones, 195 blocked rays,
-7 clear rays and 80 height probes, including 44 water hits. Synthetic tests cover
-load, visibility, missing optional chunks, terrain holes and water coordinates.
+A fixture's collision vertex is placed as
 
-The September work landed on `main` on December 16, 2026, after the outstanding checks
-from the [resume checkpoint](https://github.com/Shmerrick/WAR-RE-Toolkit/blob/main/docs/checkpoints/2026-09-15-native-los.md)
-were rerun on the merged tree: the generator checks passed 8,218 NIFs and 50,229 shapes
-(84,263,090 assertions), all 212 generated outputs passed structural validation, and the
-rebuilt DLL passed the synthetic tests and all seven real-zone probes against them. The full
-suite now runs `Test-LosBuilder.ps1` and `Test-NativeLos.ps1`.
+```
+world  = translation + mirrorY( R(axis', angle) · (scale · v) )
+stored = (65535 − world.X, world.Y, world.Z)
+```
 
-**Generated data is not deployed.** The server still loads the prebuilt `bin/Release/los`
-files. Only the runtime changed: `WorldServer/WarZone64.dll` is rebuilt from `WarZone/`.
+where `R` is the fixtures.csv `3D Angle` about `(−X, Y, Z)` of its `3D Axis` columns, and
+`mirrorY` negates Y after rotating. With no 3D axis, the `A` column (degrees) turns the
+model about Z by −A. NIF space and zone space differ in the handedness of Y. Until December 16 the
+generator mirrored nothing and used the axis as written. That reflected every fixture through its own origin,
+which was BUG-004. The "~16-unit Y error" was this reflection, seen on small props.
+
+The rule fits every fixed-orientation fixture in the prebuilt files exactly: zone 1 has 2,923
+of 2,923, 1,209 of them on tilted axes, and zone 280 has 77 of 77. Two cases need more:
+
+- **A fixed NIF heading.** When nifs.csv gives a model `MinAngle` equal to a non-zero
+  `MaxAngle`, that heading turns the model before the instance rotation; the instance rows do
+  not include it. Only 296 client fixtures have one: Bastion Stair's 112 `em_sewer_candles`
+  (334°) in zone 168, 13 bolt throwers in zone 201 and some non-colliding dust effects.
+  The prebuilt files turn every candle by it.
+- **A heading range** (`MinAngle` below `MaxAngle`, 239,008 fixtures, mostly foliage and
+  rocks). The editor resolved the random heading into the instance's own angle. The generator
+  applies it once. The prebuilt files apply it and then undo it, leaving these props unturned.
+  That cannot be the client's behaviour: it would render every randomly turned tree unturned,
+  which defeats the feature. Only the old tool's output disagrees.
+
+## Collision selection
+
+Mythic's fixture NIFs carry collision hulls under a node named `collidee`, beside a `visible`
+branch. `CollisionSelector` takes:
+
+- **static collision**: every shape under `collidee`, except a subtree named exactly `nopick`
+  and except door nodes. `or_torch01`'s `nopick01` hull does collide.
+- **doors**: a node named `door001`–`door008` is door *n*. All of its shapes, hull and visible
+  leaves alike, are written as surface *n* (`(n << 24) | fixture id`), which
+  `SetFixtureVisible` hides while the door is open. The number comes from the node name,
+  not file order. Doors above 8 never open, and their hulls fold into static collision; no
+  DoorId in the world database names one.
+- **nothing** from a NIF without `collidee`: occluders, effects and decals. The visible mesh is
+  never substituted.
+
+A fixture collides when its own fixtures.csv `Collide` value is non-zero; 213 rows set 0
+over a non-zero NIF default. `vfx_*` effect models never collide, though some carry
+placeholder boxes. When `figleaf.db` names a separate collision model (`or_hut01` →
+`or_hut01_collision`), its hulls replace the static collision. Those models carry no door
+nodes, so doors still come from the source model. A fixture whose NIF the client lacks is
+skipped and logged; 125 fixtures in ten zones fall in this group, and the prebuilt files lack
+every one of them. The skip and the `vfx_` rule are what let the eleven zones that used to fail
+now generate.
+
+## Comparison with the prebuilt files
+
+Comparing every fixture and door surface across all 223 zones by triangle count and by
+position within one unit:
+
+| Result | Fixture surfaces |
+|---|---:|
+| Identical | 136,718 |
+| Differs only by the heading-range turn above | 158,618 |
+| Uses the client's `_collision` model, prebuilt used the source model | 701 |
+| Missing from, or extra to, the generated files | 0 |
+
+Taking the redirected model is deliberate: `figleaf.db` is the client's own statement of which
+model collides. All 750 doors that the database can open and the prebuilt files support are present as
+surfaces, including Bastion Stair's: zone 160 fixture 4042 has doors 1–6, and zones 161, 162 and 168 have
+doors up to 7. The other 223 DoorIds in the database point at nothing in either set, and most
+do not decode to a door number at all.
+
+**The captures support the generated floors as well as the prebuilt ones.** For each creature that the live server
+placed (`F_CREATE_MONSTER` frames, minus the `S_PLAYER_INITTED` atlas shift), the test asks
+whether collision lies within 40 units below it:
+
+| Captured positions | Prebuilt | Generated (Dec 16) | Generated (Sept) |
+|---|---:|---:|---:|
+| Bastion Stair, 1,601 in nine segments | 1,601 | 1,601 | 894 |
+| Mount Gunbad, 7,834 in five segments | 6,105 | 6,105 | 867 |
+
+All 223 generated files pass `verify_native_los.py --validate-all`, including zone 160, whose
+prebuilt file stores solid fixture 16 as two runs. Generation is byte-for-byte repeatable.
+Results, scripts and hashes are kept under
+`%LOCALAPPDATA%/ProjectWAR/Evidence/2026-12-16-los-generation/`.
+
+## Deployment
+
+`deps/los` is still the prebuilt set, and a default build copies it to `bin/<Configuration>/los`.
+To run the server on generated data, build WorldServer with `PROJECTWAR_GENERATE_LOS=1` and
+`PROJECTWAR_EXTRACTED_ROOT` pointing at the extracted client. This copies the prebuilt set
+first and then overwrites the zones it generates, so the 26 placeholders and a run limited by
+`PROJECTWAR_LOS_ZONE` keep the rest. Before December 16 this path deleted the folder first.
+A later default build copies the prebuilt files back. Replacing the committed set is a
+separate decision: it adds about 1.9 GB to the repository history.
+
+`Test-GeneratedLos.ps1` generates zones 60 and 160–169 and verifies them natively in the
+Full suite.
 
 ## Runtime DLL (December 16, 2026)
 
@@ -87,14 +169,10 @@ The rebuild treats a missing holemap as no holes. It also:
 
 The prebuilt zone 160 (Bastion Stair) stores solid fixture 16 as two triangle runs (12 and
 5,168 triangles). Both still block; only the native fixture count differs, so
-`Test-NativeLos.ps1` skips that zone. 26 prebuilt files lack a collision chunk entirely and are
-not probed.
+`Test-NativeLos.ps1` skips that zone. The generated file does not have this problem.
 
-Static pose, invisibility-based collision selection, current LOD selection,
-water material-name heuristics and dynamic door/instance handling remain limits.
-The remaining zone-280 vertex difference is unresolved; do not attribute it to
-minor floating-point error without further evidence. Its generated water now has
-4 shared vertices and 2 triangles, versus 6 vertices and 2 triangles in the
-prebuilt file; equal extents do not imply byte identity.
+Remaining limits: fixtures are posed statically, LOD0 is always used, and water material is
+chosen by name. Zone 280's generated water has 4 shared vertices and 2 triangles, against 6
+vertices and 2 triangles in the prebuilt file. The extents are equal, but that does not make the files byte-identical.
 
 [OCC format and historical comparisons](occ-re-notes.md).

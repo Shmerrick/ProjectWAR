@@ -253,3 +253,7 @@ Database/_tmp_worlddump/
 #   ClientDataMatrix export index --root <client> --output docs\data-matrix
 docs/data-matrix/client-sources/client-index.tsv
 docs/data-matrix/crosswalk/
+
+# Python bytecode from tools/validation checks
+__pycache__/
+*.pyc

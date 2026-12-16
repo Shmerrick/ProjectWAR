@@ -50,11 +50,11 @@ Checkpoint: you should see folders like `deps/zones/zone001/`.
 
 ### Optional: Generate LOS Data Natively
 
-September 15 candidate: 212 of 223 Figleaf targets generate from the current client
-extraction. Eleven fail on missing references; three additional source zones lack
-Figleaf metadata. See the [LOS guide](docs/los/README.md) and its canonical client
-evidence link for coverage, validation and remaining limits. Latest follow-up
-checks and publication are pending; this is not a deployed replacement set.
+All 223 Figleaf zones generate from the current client extraction and reproduce the
+prebuilt files fixture by fixture, with three documented differences. Captured creature
+positions from the live server support the generated floors as well as the prebuilt ones,
+in Bastion Stair and Mount Gunbad. See the [LOS guide](docs/los/README.md) for the
+orientation and collision rules, the comparison and how to deploy generated data.
 
 
 Figleaf supplies part of the metadata consumed by this pipeline; its format is only

@@ -873,7 +873,9 @@ if not exist $(TargetDir)\TempFilesDirectory mkdir $(TargetDir)\TempFilesDirecto
       <LocalDevelopmentConfigs Include="$(ProjectDir)Configs\LocalDevelopment\Account.xml" Condition="!Exists('$(TargetDir)Configs\Account.xml')" />
       <LocalDevelopmentConfigs Include="$(ProjectDir)Configs\LocalDevelopment\World.xml" Condition="!Exists('$(TargetDir)Configs\World.xml')" />
       <DepsZonesFiles Include="$(ProjectDir)..\deps\zones\**\*.*" />
-      <DepsLosFiles Include="$(ProjectDir)..\deps\los\**\*.*" Condition="'$(ProjectWarGenerateLos)' != '1' And '$(ProjectWarGenerateLos)' != 'true' And '$(ProjectWarGenerateLos)' != 'True'" />
+      <!-- Generation overwrites the zones it builds and keeps the rest: zone-limited runs and the
+           26 header-only placeholders (zones with no client source) would otherwise be deleted. -->
+      <DepsLosFiles Include="$(ProjectDir)..\deps\los\**\*.*" />
     </ItemGroup>
     <MakeDir Directories="$(TargetDir)Configs" />
     <MakeDir Directories="$(TargetDir)zones" />
@@ -883,7 +885,6 @@ if not exist $(TargetDir)\TempFilesDirectory mkdir $(TargetDir)\TempFilesDirecto
     <Error Condition="('$(ProjectWarGenerateLos)' == '1' Or '$(ProjectWarGenerateLos)' == 'true' Or '$(ProjectWarGenerateLos)' == 'True') And '$(ProjectWarLosInputRoot)' == ''" Text="Native LOS generation requires ProjectWarLosInputRoot or PROJECTWAR_EXTRACTED_ROOT." />
     <Error Condition="('$(ProjectWarGenerateLos)' == '1' Or '$(ProjectWarGenerateLos)' == 'true' Or '$(ProjectWarGenerateLos)' == 'True') And !Exists('$(ProjectWarLosInputRoot)')" Text="Native LOS generation input root does not exist: $(ProjectWarLosInputRoot)" />
     <MSBuild Projects="$(ProjectDir)..\LosBuilder\LosBuilder.csproj" Targets="Build" Properties="Configuration=$(Configuration);Platform=$(Platform)" Condition="'$(ProjectWarGenerateLos)' == '1' Or '$(ProjectWarGenerateLos)' == 'true' Or '$(ProjectWarGenerateLos)' == 'True'" />
-    <RemoveDir Directories="$(ProjectWarLosOutputRoot)" Condition="('$(ProjectWarGenerateLos)' == '1' Or '$(ProjectWarGenerateLos)' == 'true' Or '$(ProjectWarGenerateLos)' == 'True') And Exists('$(ProjectWarLosOutputRoot)')" />
     <MakeDir Directories="$(ProjectWarLosOutputRoot)" Condition="'$(ProjectWarGenerateLos)' == '1' Or '$(ProjectWarGenerateLos)' == 'true' Or '$(ProjectWarGenerateLos)' == 'True'" />
     <Exec Command="&quot;$(ProjectDir)..\bin\$(Configuration)\LosBuilder.exe&quot; generate --input-root &quot;$(ProjectWarLosInputRoot)&quot; $(ProjectWarLosZoneArgs) --output-root &quot;$(ProjectWarLosOutputRoot)&quot; --overwrite" Condition="'$(ProjectWarGenerateLos)' == '1' Or '$(ProjectWarGenerateLos)' == 'true' Or '$(ProjectWarGenerateLos)' == 'True'" />
   </Target>
