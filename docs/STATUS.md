@@ -20,6 +20,8 @@ Before cutover on December 10, the Release connection returned **8.0.45** from `
 
 The December 14 tracker has **260 rows**. Of these, 55 are open, 34 in progress, 90 awaiting retest, 74 resolved and 7 closed. Run the tracker summary for current counts. The [playtest checklist](PLAYTEST_CHECKLIST.md) covers the earlier October cohort.
 
+On December 16, WorldServer's `System.Text.Json` and its companion packages (`System.Text.Encodings.Web`, `Microsoft.Bcl.AsyncInterfaces`, `System.IO.Pipelines`, `Microsoft.Extensions.DependencyModel`) moved from 10.0.3 to 10.0.16. Their assembly versions change with each patch (10.0.0.3 to 10.0.0.16), so the pinned `Version=` in each project reference must change with the package. Otherwise MSBuild silently keeps the old DLL. This closes the two high-severity denial-of-service alerts CVE-2026-136570 and CVE-2026-128145.
+
 Run `./tools/validation/Invoke-AllValidation.ps1 -Build` and `./tools/validation/Get-BugTrackerSummary.ps1` from the repository root to reproduce the automated checks. Toolkit build and test results are maintained in the [sister repository checkpoint](https://github.com/Shmerrick/WAR-RE-Toolkit/blob/main/CHECKPOINT.md).
 
 ## Historical state (2026-10-29)
