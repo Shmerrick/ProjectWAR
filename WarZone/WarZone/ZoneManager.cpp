@@ -12,6 +12,8 @@ ZoneManager::ZoneManager(const string& path, int triCount)
 
 bool ZoneManager::LoadZone(int zoneID)
 {
+	if (zoneID < 0 || zoneID >= 500)
+		return false;
 	if (_zones[zoneID] != nullptr)
 		return true;
 
@@ -23,7 +25,7 @@ bool ZoneManager::LoadZone(int zoneID)
 		return false;
 	}
 
-	FILE* f = fopen(path.c_str(), "rb+");
+	FILE* f = fopen(path.c_str(), "rb");
 
 	if (f == nullptr)
 	{
@@ -46,7 +48,6 @@ bool ZoneManager::LoadZone(int zoneID)
 		fread(&headerSize, 1, 1, f);
 		_fseeki64(f, headerSize, SEEK_SET);
 
-		Zone* zone = new Zone();
 		while (_ftelli64(f) < size)
 		{
 			ChunkType chunkType;
@@ -76,11 +77,12 @@ bool ZoneManager::LoadZone(int zoneID)
 	else
 	{
 		Log("Invalid zone file header. " + path);
+		fclose(f);
 		return false;
 	}
 	fclose(f);
 
-	return 0;
+	return _zones[zoneID] != nullptr;
 }
 
 OcclusionResult ZoneManager::SegmentIntersect(int zoneIDA, int zoneIDB,
@@ -115,7 +117,8 @@ OcclusionResult ZoneManager::SegmentIntersect(int zoneIDA, int zoneIDB,
 	float t = 0;
 	int count = 0;
 
-	int hit = _zones[zoneIDA]->kd_tree->intersect(from, dir, t, hit_point, normal);
+	int hit = _zones[zoneIDA]->kd_tree == nullptr ? 0
+		: _zones[zoneIDA]->kd_tree->intersect(from, dir, t, hit_point, normal);
 
 	if (hit && t <= distance && hit_point.z)
 	{
@@ -151,7 +154,7 @@ OcclusionResult ZoneManager::SegmentIntersect(int zoneIDA, int zoneIDB,
 
 int ZoneManager::GetFixtureCount(int zoneID)
 {
-	if (zoneID < 500 && _zones[zoneID] != 0)
+	if (zoneID >= 0 && zoneID < 500 && _zones[zoneID] != 0)
 	{
 		return (int)_zones[zoneID]->FixtureList.size();
 	}
@@ -160,7 +163,7 @@ int ZoneManager::GetFixtureCount(int zoneID)
 
 bool ZoneManager::GetFixtureInfo(int zoneID, int index, FixtureInfo* info)
 {
-	if (zoneID < 500 && _zones[zoneID] != 0 && index >= 0 && index < _zones[zoneID]->FixtureList.size())
+	if (zoneID >= 0 && zoneID < 500 && _zones[zoneID] != 0 && index >= 0 && index < _zones[zoneID]->FixtureList.size())
 	{
 		info->X1 = 0xFFFF - _zones[zoneID]->FixtureList[index]->P2.X;
 		info->Y1 = _zones[zoneID]->FixtureList[index]->P1.Y;
@@ -223,7 +226,11 @@ bool ZoneManager::SetFixtureVisible(int zoneID, uint32_t uniqueID, uint8_t insta
 int ZoneManager::Pin(int zoneID, int xLoc, int yLoc, int triCount)
 {
 	if (!LoadZone(zoneID))
-		return 0;
+		return -1;
+	Zone* zone = _zones[zoneID];
+	if (zone->Terrain == nullptr || zone->TerrainWidth < 2 || zone->TerrainHeight < 2
+		|| xLoc < 0 || yLoc < 0 || xLoc > 65535 || yLoc > 65535)
+		return -1;
 
 	float x = (float)xLoc;
 	float y = (float)yLoc;
@@ -241,7 +248,10 @@ int ZoneManager::Pin(int zoneID, int xLoc, int yLoc, int triCount)
 	if (ycoord > 255)
 		ycoord = 255;
 
-	if (_zones[zoneID]->Holemap[(ycoord * _zones[zoneID]->HolemapWidth) + xcoord] == 0)
+	// A zero-sized holemap means no authored holes; never index its empty buffer.
+	if (zone->HolemapWidth != 0 && zone->HolemapHeight != 0 && zone->Holemap != nullptr
+		&& xcoord < (int)zone->HolemapWidth && ycoord < (int)zone->HolemapHeight
+		&& zone->Holemap[(ycoord * zone->HolemapWidth) + xcoord] == 0)
 	{
 		return -1;
 	}
@@ -252,13 +262,13 @@ int ZoneManager::Pin(int zoneID, int xLoc, int yLoc, int triCount)
 
 	if (xcoord < 0)
 		xcoord = 0;
-	if (xcoord > 1023)
-		xcoord = 1023;
+	if (xcoord > (int)zone->TerrainWidth - 2)
+		xcoord = (int)zone->TerrainWidth - 2;
 
 	if (ycoord < 0)
 		ycoord = 0;
-	if (ycoord > 1023)
-		ycoord = 1023;
+	if (ycoord > (int)zone->TerrainHeight - 2)
+		ycoord = (int)zone->TerrainHeight - 2;
 
 
 	float  z1 = _zones[zoneID]->Terrain[(ycoord * _zones[zoneID]->TerrainWidth) + xcoord];
@@ -326,6 +336,8 @@ bool ZoneManager::TerrainIntersect(int zoneIDA, int zoneIDB, float originX, floa
 {
 	if (!LoadZone(zoneIDA) || !LoadZone(zoneIDB))
 		return false;
+	if (originX == destX && originY == destY && originZ == destZ)
+		return false;
 
 	glm::vec3 from, target;
 
@@ -340,39 +352,40 @@ bool ZoneManager::TerrainIntersect(int zoneIDA, int zoneIDB, float originX, floa
 	glm::vec3 hit_point, normal;
 	glm::vec3 dir = glm::normalize(target - from);
 
-	float t;
+	float t = 0;
 	result->FixtureID = -1;
 
 	int waterHit = 0;
 	bool terrainHit = false;
 
 	//simple height test, no need to do line of sight test
-	if (from[0] == target[0] && from[1] == target[1])
+	bool vertical = from[0] == target[0] && from[1] == target[1];
+	if (vertical)
 	{
 
-		waterHit = _zones[zoneIDA]->kd_tree_water->intersect(from, dir, t, hit_point, normal);
-		t = 0xFFFF - t;
+		if (_zones[zoneIDA]->kd_tree_water != nullptr)
+		{
+			glm::vec3 waterFrom = from;
+			waterFrom.x = 65535.0f - waterFrom.x;
+			waterHit = _zones[zoneIDA]->kd_tree_water->intersect(waterFrom, dir, t, hit_point, normal);
+			if (waterHit && t > Util::GetDistance(from, target))
+				waterHit = 0;
+		}
 		int height = Pin(zoneIDA, (int)originX - (int)_zones[zoneIDA]->OffsetX, (int)originY - (int)_zones[zoneIDA]->OffsetY, triCount);
-		terrainHit = true;
-
-		if (waterHit && t > height)
-		{
-			//waterHit = true;
-		}
-		else
-		{
+		terrainHit = height >= 0 && height >= min(from.z, target.z) && height <= max(from.z, target.z);
+		if (waterHit && hit_point.z <= height)
 			waterHit = 0;
-		}
-
-		if ((target[2] < from[2] && height > target[2]) || (target[2] > from[2] && height < target[2]))
+		if (terrainHit || waterHit)
 		{
 			result->HitX = destX;
 			result->HitY = destY;
 			result->HitZ = (float)height;
 		}
+		if (!terrainHit && !waterHit)
+			return false;
 	}
 
-	if (!terrainHit)
+	if (!vertical && !terrainHit)
 	{
 		glm::vec3 current = from;
 		double distance = Util::GetDistance(from, target);
@@ -397,7 +410,6 @@ bool ZoneManager::TerrainIntersect(int zoneIDA, int zoneIDB, float originX, floa
 				current = Util::Lerp(pointA, pointB, currentDistance / distance);
 
 				height = Pin(zoneIDA, (int)current.x, (int)current.y, triCount);
-				printf("%d\r\n", height);
 				if (height < 0)
 				{
 					terrainHit = false;
@@ -420,7 +432,8 @@ bool ZoneManager::TerrainIntersect(int zoneIDA, int zoneIDB, float originX, floa
 		//water was hit that is above terrain
 		if (waterHit && hit_point.z > result->HitZ)
 		{
-			result->WaterDepth = hit_point.z - result->HitZ;
+			// A terrain hole supplies no floor from which to measure water depth.
+			result->WaterDepth = result->HitZ >= 0 ? hit_point.z - result->HitZ : 0;
 			result->FixtureID = (waterHit & 0xFFFFFF) - 0xFFFF;
 			result->SurfaceType = waterHit >> 24;
 			result->HitZ = hit_point.z;
@@ -439,13 +452,18 @@ bool ZoneManager::TerrainIntersect(int zoneIDA, int zoneIDB, float originX, floa
 
 void ZoneManager::UnloadZone(int zoneID)
 {
+	if (zoneID < 0 || zoneID >= 500)
+		return;
 	if (_zones[zoneID] != nullptr)
 	{
-		delete _zones[zoneID]->kd_tree;
-
-		if (_zones[zoneID]->Terrain != 0)
-			delete[] _zones[zoneID]->Terrain;
-
+		Zone* zone = _zones[zoneID];
+		delete zone->kd_tree;
+		delete zone->kd_tree_water;
+		delete[] zone->Terrain;
+		delete[] zone->Holemap;
+		for (const auto& entry : zone->Fixtures)
+			delete entry.second;
+		delete zone;
 		_zones[zoneID] = nullptr;
 	}
 }
@@ -538,6 +556,13 @@ void ZoneManager::LoadCollisionChunk(FILE* f, int triCount)
 	glm::vec3* triangles = new glm::vec3[zone->TriangleCount];
 
 	Triangle* t = 0;
+	if (zone->TriangleCount == 0)
+	{
+		delete[] triangles;
+		delete[] trianglesT;
+		delete[] vertices;
+		return;
+	}
 	int lastUniqueID = trianglesT[0].uniqueID;
 	zone->Fixtures[lastUniqueID] = new Fixture();
 	zone->FixtureList.push_back(zone->Fixtures[lastUniqueID]);
@@ -691,6 +716,13 @@ void ZoneManager::LoadWaterCollisionChunk(FILE* f, int triCount)
 
 	Triangle* t = 0;
 
+	if (zone->TriangleCount == 0)
+	{
+		delete[] triangles;
+		delete[] trianglesT;
+		delete[] vertices;
+		return;
+	}
 	int lastUniqueID = trianglesT[0].uniqueID;
 	zone->Fixtures[lastUniqueID] = new Fixture();
 	zone->Fixtures[lastUniqueID]->TriangleStartIndex = 0;

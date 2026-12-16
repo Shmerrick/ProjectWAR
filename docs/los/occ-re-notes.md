@@ -2,6 +2,20 @@
 
 These notes track what the shipped `los/*.bin` files contain and how they compare to the current native `LosBuilder` output.
 
+## Current status — September 15, 2026
+
+The current [generation guide](README.md) supersedes the historical coverage and
+water-availability statements below. The candidate generates 212 of 223 targets;
+all 226 extracted zone folders now have terrain and water sources. Canonical
+client findings and hashes live in the [toolkit source audit](https://github.com/Shmerrick/WAR-RE-Toolkit/blob/main/RE_FINDINGS/world/native_los_20260914.md).
+Prebuilt OCC data is comparison evidence, not retail ground truth. The remaining
+zone-280 vertex mismatch has no established cause; the old precision attribution
+below was not proven. Current validation and pending final checks are in the
+[checkpoint](https://github.com/Shmerrick/WAR-RE-Toolkit/blob/main/docs/checkpoints/2026-09-15-native-los.md).
+
+The following surveys and comparisons preserve earlier observations. Their source
+availability and implementation state are historical, not current instructions.
+
 ## Figleaf dependency scope (September 8, 2026)
 
 [Canonical toolkit findings](../../../WAR-RE-Toolkit/RE_FINDINGS/world/figleaf_status.md)
@@ -106,7 +120,7 @@ Collision density varies widely:
   - `1,668,631` vertices
   - `11,540` unique fixtures
 
-## Zone 280 Golden-Master Comparison
+## Historical Zone 280 prebuilt comparison
 
 Shipped `280.bin` versus current native `LosBuilder` output for zone `280`:
 
@@ -209,22 +223,22 @@ All four structural parity gaps are now fixed:
 - Region: all fields match ✓
 - Terrain: size, holemap, min/max, height hash, hole hash all match ✓
 - Collision: vertex count, triangle count, all bucket counts, triangle hash all match ✓
-- Vertex hash: minor floating-point difference due to NIF world-matrix accumulation (~16 units max Y)
+- Vertex hash: positional difference of about 16 units in Y; the earlier matrix/precision attribution was unverified
 - Water: absent in native (zone `280` has no `water.xml` in extracted source data)
 - File size: 2284132 (shipped) vs 2283996 (native) — 136-byte gap = exactly the water chunk
 
-## Remaining Open Items
+## Historical open items — superseded by the current guide
 
 1. **Vertex position precision** — ~16-unit max Y error from NIF transform accumulation.
-   The triangle hash matches so topology is correct. This is a minor positional bias.
+   The matching triangle hash establishes index-stream agreement in this case, not correct world positions.
 2. **Water generation for zone 280** — source data limitation (no `water.xml`).
    Other zones (e.g. `201`) do have `water.xml` but lack PCX rasters.
 3. **Multi-zone coverage** — only zone `280` has all required source files in current extraction.
    More zone data needed to verify broad coverage.
 
-## Practical Use
+## Historical comparison workflow
 
-The shipped `los/*.bin` files are good enough to use as a golden master.
+The prebuilt `los/*.bin` files can be used for comparisons; they are not retail ground truth.
 
 The recommended workflow is:
 

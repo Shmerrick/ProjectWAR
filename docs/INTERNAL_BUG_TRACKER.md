@@ -277,3 +277,7 @@ When adding a new bug, please include:
 - **Description**: Detailed steps to reproduce and expected vs. actual behavior.
 - **Priority**: Low, Medium, High, or Critical.
 - **Status**: Open, In Progress, Resolved, or Closed.
+
+## Native LOS candidate gaps — September 15, 2026
+
+Tracked in the [LOS guide](los/README.md) and its canonical toolkit source finding: eleven Figleaf zones cannot generate because of missing asset/placement references; three source zones have no Figleaf metadata. No substitute meshes, offsets or database values were invented. Static collision/LOD selection, water material classification, dynamic instance handling and prebuilt vertex differences remain unverified. Candidate runtime fixes await the final checks listed in the linked checkpoint; no deployment or issue closure is claimed.

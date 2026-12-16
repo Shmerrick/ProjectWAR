@@ -179,3 +179,7 @@ assigns them — with the Tomb of the Vulture Lord left ungated, as the client h
 BUG-134: the roaming quests carry PQAreaId 0 and never activate, so Horse and Scorpion remain
 unearnable even though their creatures are spawned.
 Background in [`docs/LOTD_GLYPHS_AND_TOMBS.md`](../../docs/LOTD_GLYPHS_AND_TOMBS.md).
+
+## Native LOS checks
+
+`Test-LosBuilder.ps1` checks generator failure handling and the supplied client NIF corpus. `verify_native_los.py` validates OCC data and probes WarZone64 with synthetic and selected real zones. See the [LOS guide](../../docs/los/README.md) for commands and the canonical source evidence. Final follow-up validation remains pending at the September 15 checkpoint.

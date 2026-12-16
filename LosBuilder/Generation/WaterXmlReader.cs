@@ -14,10 +14,12 @@ namespace LosBuilder.Generation
             List<WaterBodySource> results = new List<WaterBodySource>();
 
             if (!File.Exists(path))
-                return results;
+                throw new FileNotFoundException("Missing water source (an empty WaterSystem is allowed).", path);
 
             XmlDocument document = new XmlDocument();
             document.Load(path);
+            if (document.DocumentElement == null || document.DocumentElement.Name != "WaterSystem")
+                throw new InvalidDataException("Expected WaterSystem in " + path);
 
             XmlNodeList bodyNodes = document.SelectNodes("/WaterSystem/WaterBody");
             if (bodyNodes == null)
@@ -65,7 +67,7 @@ namespace LosBuilder.Generation
         {
             string[] tokens = value.Split(',');
             if (tokens.Length != 2)
-                return Vector2.Zero;
+                throw new InvalidDataException("Invalid water point: " + value);
 
             return new Vector2(ParseFloat(tokens[0]), ParseFloat(tokens[1]));
         }
@@ -73,10 +75,11 @@ namespace LosBuilder.Generation
         private static float ParseFloat(string value)
         {
             float parsed;
-            if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
+            if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed)
+                && !float.IsNaN(parsed) && !float.IsInfinity(parsed))
                 return parsed;
 
-            return 0f;
+            throw new InvalidDataException("Invalid water coordinate: " + value);
         }
 
         private static int ResolveSurfaceType(string typeName)

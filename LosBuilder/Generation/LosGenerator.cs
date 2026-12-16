@@ -41,6 +41,8 @@ namespace LosBuilder.Generation
             Directory.CreateDirectory(options.OutputRoot);
 
             List<int> failures = new List<int>();
+            int generated = 0;
+            int missing = 0;
             Dictionary<string, TriangleCollection> meshCache = new Dictionary<string, TriangleCollection>(StringComparer.OrdinalIgnoreCase);
 
             foreach (int zoneId in targetZones)
@@ -49,17 +51,21 @@ namespace LosBuilder.Generation
                 if (options.GenerateAllZones && !Directory.Exists(zoneFolder))
                 {
                     _info("Skipping zone " + zoneId + ": missing source folder " + zoneFolder);
+                    missing++;
                     continue;
                 }
 
-                if (!TryGenerateZone(zoneId, zonesRoot, options.OutputRoot, figleaf, assetIndex, meshCache))
+                if (!TryGenerateZone(zoneId, zonesRoot, options, figleaf, assetIndex, meshCache))
                     failures.Add(zoneId);
+                else
+                    generated++;
             }
 
+            _info("LOS coverage: " + generated + " generated, " + failures.Count + " failed, "
+                + missing + " missing source folder(s), " + targetZones.Count + " requested.");
             if (failures.Count == 0)
             {
-                _info("LOS generation completed successfully for " + targetZones.Count + " zone(s).");
-                return true;
+                return missing == 0;
             }
 
             _error("LOS generation failed for zone(s): " + string.Join(", ", failures));
@@ -69,13 +75,17 @@ namespace LosBuilder.Generation
         private bool TryGenerateZone(
             int zoneId,
             string zonesRoot,
-            string outputRoot,
+            BuildOptions options,
             FigleafMetadataReader figleaf,
             AssetIndex assetIndex,
             Dictionary<string, TriangleCollection> meshCache)
         {
             try
             {
+                string outputPath = Path.Combine(options.OutputRoot, zoneId + ".bin");
+                if (File.Exists(outputPath) && !options.Overwrite)
+                    throw new IOException("Output already exists; use --overwrite to replace it: " + outputPath);
+
                 ZoneMetadata metadata;
                 if (!figleaf.Zones.TryGetValue(zoneId, out metadata))
                 {
@@ -96,10 +106,9 @@ namespace LosBuilder.Generation
                 List<WaterBodySource> waterBodies = WaterXmlReader.Load(zoneFolder);
 
                 GeometryChunkData collision = BuildCollisionGeometry(zoneId, zoneNifs, fixtures, figleaf, assetIndex, meshCache);
-                GeometryChunkData water = BuildWaterGeometry(zoneId, waterBodies);
+                GeometryChunkData water = BuildWaterGeometry(waterBodies);
 
-                string outputPath = Path.Combine(outputRoot, zoneId + ".bin");
-                OccWriter.Write(outputPath, metadata, terrain, collision, water, zoneNifs.Count, fixtures.Count);
+                OccWriter.Write(outputPath, metadata, terrain, collision, water, zoneNifs.Count, fixtures.Count, options.Overwrite);
 
                 _info("Generated zone " + zoneId + " to " + outputPath
                     + " [terrain=" + terrain.Width + "x" + terrain.Height
@@ -203,31 +212,8 @@ namespace LosBuilder.Generation
             return geometry;
         }
 
-        private static GeometryChunkData BuildWaterGeometry(int zoneId, List<WaterBodySource> waterBodies)
+        private static GeometryChunkData BuildWaterGeometry(List<WaterBodySource> waterBodies)
         {
-            if (waterBodies.Count == 0)
-            {
-                string oldBinPath = Path.Combine("deps", "los", $"{zoneId}.bin");
-                if (File.Exists(oldBinPath))
-                {
-                    try
-                    {
-                        var oldOcc = OccReader.Read(oldBinPath);
-                        if (oldOcc.Water != null)
-                        {
-                            GeometryChunkData oldWater = new GeometryChunkData();
-                            oldWater.FixtureCount = oldOcc.Water.DeclaredFixtureCount;
-                            if (oldOcc.Water.Vertices != null)
-                                oldWater.Vertices.AddRange(oldOcc.Water.Vertices);
-                            if (oldOcc.Water.Triangles != null)
-                                oldWater.Triangles.AddRange(oldOcc.Water.Triangles);
-                            return oldWater;
-                        }
-                    }
-                    catch (Exception) { }
-                }
-            }
-
             GeometryChunkData geometry = new GeometryChunkData();
             int fixtureCount = 0;
 
@@ -284,14 +270,27 @@ namespace LosBuilder.Generation
             using (FileStream stream = File.OpenRead(meshPath))
             using (BinaryReader reader = new BinaryReader(stream))
             {
-                NiFile file = new NiFile(reader);
+                NiFile file = NiFile.ReadStaticGeometry(reader);
                 TriangleCollection collision = new TriangleCollection { Vertices = new Vector3[0], Indices = new TriangleIndex[0] };
                 TriangleCollection allGeo = new TriangleCollection { Vertices = new Vector3[0], Indices = new TriangleIndex[0] };
 
-                foreach (NiNode root in file.GetRoots())
+                foreach (NiRef<NiObject> rootReference in file.Footer.RootNodes)
                 {
-                    TriangleCollection col = root.GetCollisionTrianglesFromNode();
-                    TriangleCollection all = root.GetTrianglesFromNode(onlyDrawable: false);
+                    NiNode root = rootReference.Object as NiNode;
+                    NiTriBasedGeometry rootGeometry = rootReference.Object as NiTriBasedGeometry;
+                    TriangleCollection col = new TriangleCollection { Vertices = new Vector3[0], Indices = new TriangleIndex[0] };
+                    TriangleCollection all = col;
+                    if (root != null)
+                    {
+                        col = root.GetCollisionTrianglesFromNode();
+                        all = root.GetTrianglesFromNode(onlyDrawable: false);
+                    }
+                    else if (rootGeometry != null)
+                    {
+                        all = rootGeometry.GetTrianglesFromGeometry();
+                        if (rootGeometry.IsInvisible())
+                            col = all;
+                    }
                     TriangleCollection nextCol, nextAll;
                     TriangleWalker.Concat(ref collision, ref col, out nextCol);
                     TriangleWalker.Concat(ref allGeo, ref all, out nextAll);
@@ -301,6 +300,11 @@ namespace LosBuilder.Generation
 
                 // Use collision-flagged (invisible) nodes; fall back to all geometry if none.
                 TriangleCollection result = collision.Indices.Length > 0 ? collision : allGeo;
+                foreach (TriangleIndex triangle in result.Indices)
+                {
+                    if (triangle.A >= result.Vertices.Length || triangle.B >= result.Vertices.Length || triangle.C >= result.Vertices.Length)
+                        throw new InvalidDataException("NIF triangle index exceeds the vertex array: " + meshPath);
+                }
                 meshCache[meshPath] = result;
                 return result;
             }

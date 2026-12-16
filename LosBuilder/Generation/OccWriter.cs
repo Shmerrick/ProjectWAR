@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
@@ -13,10 +14,34 @@ namespace LosBuilder.Generation
             GeometryChunkData collision,
             GeometryChunkData water,
             int zoneNifCount,
-            int zoneFixtureCount)
+            int zoneFixtureCount,
+            bool overwrite)
         {
+            ValidateGeometry(collision);
+            if (water != null)
+                ValidateGeometry(water);
+            if (File.Exists(outputPath) && !overwrite)
+                throw new IOException("Output already exists: " + outputPath);
             Directory.CreateDirectory(Path.GetDirectoryName(outputPath));
+            string temporaryPath = outputPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                WriteFile(temporaryPath, metadata, terrain, collision, water, zoneNifCount, zoneFixtureCount);
+                if (overwrite && File.Exists(outputPath))
+                    File.Replace(temporaryPath, outputPath, null);
+                else
+                    File.Move(temporaryPath, outputPath);
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+        }
 
+        private static void WriteFile(string outputPath, ZoneMetadata metadata, TerrainData terrain,
+            GeometryChunkData collision, GeometryChunkData water, int zoneNifCount, int zoneFixtureCount)
+        {
             using (FileStream stream = File.Create(outputPath))
             using (BinaryWriter writer = new BinaryWriter(stream))
             {
@@ -58,6 +83,27 @@ namespace LosBuilder.Generation
                 if (water != null && water.Triangles.Count > 0)
                     WriteGeometryChunk(writer, 8, metadata, water);
             }
+        }
+
+        private static void ValidateGeometry(GeometryChunkData geometry)
+        {
+            foreach (Vector3 vertex in geometry.Vertices)
+            {
+                if (!IsFinite(vertex.X) || !IsFinite(vertex.Y) || !IsFinite(vertex.Z))
+                    throw new InvalidDataException("Cannot write a non-finite LOS vertex.");
+            }
+            foreach (OccTriangle triangle in geometry.Triangles)
+            {
+                if (triangle.I0 < 0 || triangle.I0 >= geometry.Vertices.Count
+                    || triangle.I1 < 0 || triangle.I1 >= geometry.Vertices.Count
+                    || triangle.I2 < 0 || triangle.I2 >= geometry.Vertices.Count)
+                    throw new InvalidDataException("Cannot write an out-of-range LOS triangle index.");
+            }
+        }
+
+        private static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
         }
 
         private static void WriteGeometryChunk(BinaryWriter writer, int chunkType, ZoneMetadata metadata, GeometryChunkData geometry)

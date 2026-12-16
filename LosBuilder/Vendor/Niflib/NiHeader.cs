@@ -127,6 +127,8 @@ namespace Niflib
 			while (reader.ReadByte() != 10)
 			{
 				num++;
+				if (num > 255)
+					throw new InvalidDataException("NIF header line exceeds 255 bytes.");
 			}
 			reader.BaseStream.Position = position;
 			this.VersionString = new string(reader.ReadChars(num));
@@ -147,7 +149,7 @@ namespace Niflib
 			}
 			if (this.Version >= eNifVersion.v3_3_0_13)
 			{
-				this.NumBlocks = reader.ReadUInt32();
+				this.NumBlocks = reader.ReadBoundedCount(4, "blocks");
 			}
 			if (this.Version >= eNifVersion.v10_1_0_0 && (this.UserVersion == 10u || this.UserVersion == 11u))
 			{
@@ -189,7 +191,7 @@ namespace Niflib
             }
             if (this.Version >= eNifVersion.v20_1_0_1)
             {
-                this.NumStrings = reader.ReadUInt32();
+                this.NumStrings = reader.ReadBoundedCount(4, "strings");
                 this.MaxStringLength = reader.ReadUInt32();
                 this.StringTable = new string[this.NumStrings];
                 int stringIndex = 0;
@@ -201,7 +203,7 @@ namespace Niflib
             }
             if (this.Version >= eNifVersion.v5_0_0_6)
             {
-                this.NumGroups = reader.ReadUInt32();
+                this.NumGroups = reader.ReadBoundedCount(4, "groups");
                 this.GroupSizes = new uint[this.NumGroups];
                 int groupIndex = 0;
                 while ((long)groupIndex < (long)((ulong)this.NumGroups))

@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Linq;
 using System.Numerics;
+using System.Security.Cryptography;
 
 namespace LosBuilder.Generation
 {
@@ -46,7 +49,13 @@ namespace LosBuilder.Generation
             CompareGeometry("collision", left.Collision, right.Collision, writeLine);
             CompareGeometry("water", left.Water, right.Water, writeLine);
 
-            return true;
+            bool identical;
+            using (SHA256 hash = SHA256.Create())
+            using (FileStream leftStream = File.OpenRead(leftBinPath))
+            using (FileStream rightStream = File.OpenRead(rightBinPath))
+                identical = left.Length == right.Length && hash.ComputeHash(leftStream).SequenceEqual(hash.ComputeHash(rightStream));
+            writeLine("  byte-identical: " + identical);
+            return identical;
         }
 
         private static void PrintRegion(OccRegionChunk chunk, Action<string> writeLine)

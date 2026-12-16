@@ -55,6 +55,8 @@ KDTreeCPU::KDTreeCPU( int num_tris, glm::vec3 *tris, int num_verts, glm::vec3 *v
 
 KDTreeCPU::~KDTreeCPU()
 {
+	delete[] visible;
+	delete[] triangleIDs;
 	if ( num_verts > 0 ) {
 		delete[] verts;
 	}

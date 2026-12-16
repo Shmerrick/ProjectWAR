@@ -32,7 +32,7 @@ namespace Niflib
     /// <summary>
     /// Class NiFile.
     /// </summary>
-    public class NiFile
+    public partial class NiFile
 	{
         /// <summary>
         /// Class o__11.

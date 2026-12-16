@@ -85,6 +85,8 @@ struct Fixture
 	int ID;
 	Vector3 P1;
 	Vector3 P2;
+	Fixture() : SurfaceType(0), Visible(true), TriangleStartIndex(0),
+		TriangleCount(0), ID(0), P1{}, P2{} {}
 };
 
 
