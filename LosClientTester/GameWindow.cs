@@ -36,7 +36,7 @@ namespace LosClientTester
         [DllImport("user32.dll")] static extern uint MapVirtualKey(uint key, uint mode);
         [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScanEx(char character, IntPtr layout);
-        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
+        [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint param, ref Rect rect, uint winIni);
 
         /// <summary>The process id owning the foreground window.</summary>
@@ -92,13 +92,25 @@ namespace LosClientTester
         /// (an auto-hidden taskbar keeps a strip at the screen edge) would otherwise overlap a window
         /// the client placed near an edge, and every capture would refuse to run.
         /// </summary>
-        public static void MoveToWorkAreaOrigin(Process game)
+        /// <summary>
+        /// Centers the game window in the primary work area, or puts it at the top-left if it is larger.
+        /// The client moves its own window as it changes screens, so this runs before every capture.
+        /// Returns a description when it had to move the window, null when it was already in place.
+        /// </summary>
+        public static string KeepCentered(Process game)
         {
-            var window = Target(game);
-            var area = new Rect();
-            if (!SystemParametersInfo(0x30, 0, ref area, 0)) throw new InvalidOperationException("Screen work area unavailable.");
-            if (!SetWindowPos(window, IntPtr.Zero, area.Left, area.Top, 0, 0, 0x0001 | 0x0004 | 0x0010)) // NOSIZE|NOZORDER|NOACTIVATE
-                throw new InvalidOperationException("Unable to move the WAR window.");
+            game.Refresh();
+            IntPtr window = game.MainWindowHandle;
+            if (window == IntPtr.Zero) return null;
+            Rect area = new Rect(), now;
+            if (!SystemParametersInfo(0x30, 0, ref area, 0) || !GetWindowRect(window, out now)) return null;
+            int width = now.Right - now.Left, height = now.Bottom - now.Top;
+            int x = area.Left + Math.Max(0, (area.Right - area.Left - width) / 2);
+            int y = area.Top + Math.Max(0, (area.Bottom - area.Top - height) / 2);
+            if (Math.Abs(now.Left - x) <= 1 && Math.Abs(now.Top - y) <= 1) return null;
+            if (!SetWindowPos(window, IntPtr.Zero, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010)) // NOSIZE|NOZORDER|NOACTIVATE
+                return $"could not move the WAR window from {now.Left},{now.Top} (error {Marshal.GetLastWin32Error()})";
+            return $"moved the WAR window ({width}x{height}) from {now.Left},{now.Top} to {x},{y}";
         }
 
         /// <summary>Brings WAR to the front the way a user switching to it would (WScript.Shell AppActivate).</summary>

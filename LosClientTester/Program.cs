@@ -33,16 +33,28 @@ namespace LosClientTester
         static int Headless(bool withClient)
         {
             var log = new StringBuilder();
+            // Written as it happens, so a run can be followed while the game owns the screen.
+            string live = Path.Combine(Path.GetDirectoryName(TesterSettings.SettingsPath), "last-run.log");
+            Directory.CreateDirectory(Path.GetDirectoryName(live));
+            File.WriteAllText(live, "");
+            Action<string> write = line =>
+            {
+                lock (log)
+                {
+                    log.AppendLine(line);
+                    File.AppendAllText(live, line + Environment.NewLine);
+                }
+            };
             AuditRun run = null;
             try
             {
-                run = new AuditRun(TesterSettings.Load().Resolve(), withClient, line => log.AppendLine(line), CancellationToken.None);
-                log.AppendLine(run.Execute());
+                run = new AuditRun(TesterSettings.Load().Resolve(), withClient, write, CancellationToken.None);
+                write(run.Execute());
                 return 0;
             }
             catch (Exception e)
             {
-                log.AppendLine("FAIL: " + e.Message);
+                write("FAIL: " + e.Message);
                 return 1;
             }
             finally

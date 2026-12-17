@@ -217,8 +217,8 @@ namespace LosClientTester
                 }
                 GameWindow.Activate(game);
                 Thread.Sleep(300);
-                try { GameWindow.MoveToWorkAreaOrigin(game); }
-                catch (InvalidOperationException e) { _log("Could not move the game window: " + e.Message); }
+                string placed = GameWindow.KeepCentered(game);
+                if (placed != null) _log(placed);
                 new VisionDriver(game, ReportDir, _s.StepTimeoutSeconds, _log, _cancel).Run(steps);
                 _log("Every step completed");
             }
