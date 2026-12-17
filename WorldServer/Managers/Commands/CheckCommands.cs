@@ -413,6 +413,13 @@ namespace WorldServer.Managers.Commands
         /// <param name="plr">Player that initiated the command</param>
         /// <param name="values">List of command arguments (after command name)</param>
         /// <returns>True if command was correctly handled, false if operation was canceled</returns>
+        public static bool ToggleLosAudit(Player plr, ref List<string> values)
+        {
+            plr.LosAuditEnabled = !plr.LosAuditEnabled;
+            plr.SendClientMessage(plr.LosAuditEnabled ? "LOS audit on" : "LOS audit off");
+            return true;
+        }
+
         public static bool StartStopLosMonitor(Player plr, ref List<string> values)
         {
             var target = plr.CbtInterface.GetCurrentTarget();

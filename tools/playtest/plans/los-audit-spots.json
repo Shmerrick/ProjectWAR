@@ -1,0 +1,12 @@
+{
+  "note": "Where captured players stood when the prebuilt and generated LOS sets disagreed about a target (tools/validation/score_los_client_verdicts.py), limited to spots where our database spawns creatures in range. World coordinates for .teleport map; name is the zone name the minimap shows.",
+  "spots": [
+    { "zone": 202, "name": "Avelorn", "x": 1412737, "y": 1444637, "z": 3552 },
+    { "zone": 207, "name": "Ellyrion", "x": 822250, "y": 1294806, "z": 8560 },
+    { "zone": 201, "name": "Shadowlands", "x": 832867, "y": 1230501, "z": 6749 },
+    { "zone": 201, "name": "Shadowlands", "x": 827376, "y": 1272333, "z": 8095 },
+    { "zone": 205, "name": "Dragonwake", "x": 1000219, "y": 1632300, "z": 5572 },
+    { "zone": 3, "name": "Black Crag", "x": 1378084, "y": 964410, "z": 10408 },
+    { "zone": 7, "name": "Barak Varr", "x": 1035944, "y": 832424, "z": 5042 }
+  ]
+}

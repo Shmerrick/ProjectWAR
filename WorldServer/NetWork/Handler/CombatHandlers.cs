@@ -2,6 +2,7 @@
 using SystemData;
 using FrameWork;
 using GameData;
+using WorldServer.Managers;
 using WorldServer.Services.World;
 using WorldServer.World.Map;
 using WorldServer.World.Objects;
@@ -40,6 +41,7 @@ namespace WorldServer.NetWork.Handler
                 TargetType = (byte) TargetTypes.TARGETTYPES_TARGET_ALLY;
 
             cclient.Plr.CbtInterface.SetTarget(Oid, (TargetTypes)TargetType);
+            LosAudit.Report(cclient.Plr, Oid, LOS);
 
             if (LOS == 0)
                 cclient.Plr.AbtInterface.Cancel(true, (ushort)AbilityResult.ABILITYRESULT_NOTVISIBLECLIENT);

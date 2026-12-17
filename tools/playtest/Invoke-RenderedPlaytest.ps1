@@ -14,6 +14,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# .NET Framework's Process writes Console.InputEncoding's byte-order mark into every redirected
+# standard input as the child starts. Under a UTF-8 console that put a mark before the launcher's
+# login and before the services' .exit, so neither was understood.
+try { [Console]::InputEncoding = New-Object Text.UTF8Encoding($false) } catch { }
 if ($Controller -eq 'Vision' -and $PSBoundParameters.ContainsKey('Dungeon')) {
     throw 'Select a local test with -VisionPlan. The built-in dungeon routes use -Controller Agent or Guided.'
 }
@@ -107,6 +111,9 @@ try {
         } until ($ready -or [DateTime]::UtcNow -ge $deadline)
         if (!$ready) { throw 'Timed out waiting for the main WAR window after the splash screen.' }
         if (!(New-Object -ComObject WScript.Shell).AppActivate($game.Id)) { throw 'Unable to focus the WAR window.' }
+        if (!('PlaytestWindow' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'PlaytestWindow.cs') -ReferencedAssemblies System.Drawing }
+        Start-Sleep -Milliseconds 200
+        [PlaytestWindow]::MoveToWorkAreaOrigin($game)
         if ($Controller -eq 'Vision') {
             & (Join-Path $PSScriptRoot 'Invoke-LocalVision.ps1') -Game $game -Plan $VisionPlan -Realm $Realm -ReportDir $reportDir
             Write-Event 'completed' $visionRoute.name

@@ -50,6 +50,8 @@ namespace LobbyServer
             if (Environment.UserInteractive)
             {
                 ConsoleMgr.Start();
+                if (ConsoleMgr.ExitRequested)
+                    ConsoleMgr.WaitAndExit(0);
             }
             else
             {

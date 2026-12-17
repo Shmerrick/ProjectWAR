@@ -37,6 +37,8 @@ public static class PlaytestWindow
     [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScanEx(char character, IntPtr layout);
     [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint param, ref Rect rect, uint winIni);
 
     static IntPtr Target(Process game)
     {
@@ -46,7 +48,8 @@ public static class PlaytestWindow
         uint pid;
         GetWindowThreadProcessId(window, out pid);
         if (pid != game.Id || window != game.MainWindowHandle || window == IntPtr.Zero)
-            throw new InvalidOperationException("WAR must be the foreground window.");
+            throw new InvalidOperationException("WAR must be the foreground window.",
+                new InvalidOperationException("Foreground window belongs to PID " + pid + (pid == game.Id ? " (WAR, but not its main window)" : "") + "."));
         return window;
     }
 
@@ -109,6 +112,24 @@ public static class PlaytestWindow
         }
         if (other != IntPtr.Zero) throw new InvalidOperationException("Unable to verify WAR screen visibility.");
         return region;
+    }
+
+    /// <summary>
+    /// Puts the game window in the primary work area's top-left corner. Always-on-top shell windows
+    /// (an auto-hidden taskbar keeps a strip at the screen edge) would otherwise overlap a window
+    /// the client placed near an edge, and every capture would refuse to run.
+    /// </summary>
+    public static void MoveToWorkAreaOrigin(Process game)
+    {
+        var previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
+        try {
+            var window = Target(game);
+            var area = new Rect();
+            if (!SystemParametersInfo(0x30, 0, ref area, 0)) throw new InvalidOperationException("Screen work area unavailable.");
+            // SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
+            if (!SetWindowPos(window, IntPtr.Zero, area.Left, area.Top, 0, 0, 0x0001 | 0x0004 | 0x0010))
+                throw new InvalidOperationException("Unable to move the WAR window.");
+        } finally { if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous); }
     }
 
     public static Bitmap CaptureVisible(Process game)
@@ -179,14 +200,27 @@ public static class PlaytestWindow
         if ((verb != "invite" && verb != "assist" && verb != "follow") ||
             !System.Text.RegularExpressions.Regex.IsMatch(character, @"\A[A-Za-z]{3,24}\z"))
             throw new ArgumentException("Invalid party command or character name.");
+        TypeChatLine(game, "/" + verb + " " + character.ToLowerInvariant());
+    }
+
+    // Enter a server GM command (".teleport map 202 1412737 1444637 3552") through the chat field:
+    // a dot, a lowercase command word, then up to eight lowercase or numeric arguments.
+    public static void GmCommand(Process game, string command)
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(command, @"\A\.[a-z]{2,24}( [a-z0-9]{1,12}){0,8}\z"))
+            throw new ArgumentException("Invalid GM command.");
+        TypeChatLine(game, command);
+    }
+
+    static void TypeChatLine(Process game, string command)
+    {
         uint pid;
         var layout = GetKeyboardLayout(GetWindowThreadProcessId(Target(game), out pid));
-        string command = "/" + verb + " " + character.ToLowerInvariant();
         var keys = new short[command.Length];
         for (int i = 0; i < keys.Length; i++) {
             keys[i] = VkKeyScanEx(command[i], layout);
             if (keys[i] < 0 || (keys[i] >> 8) > 1)
-                throw new InvalidOperationException("Party command requires an unsupported keyboard mapping.");
+                throw new InvalidOperationException("Chat command requires an unsupported keyboard mapping.");
         }
         HoldKey(game, 13, 50);
         Thread.Sleep(150);

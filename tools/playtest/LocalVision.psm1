@@ -79,14 +79,17 @@ function Find-VisionText($Frame, [string]$Text, $Region) {
 
 function Read-VisionPlan([string]$Path, [string]$Realm) {
     $plan = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
-    if (!$plan.name -or !$plan.steps -or $plan.steps.Count -gt 100) { throw 'A vision plan needs a name and 1 to 100 steps.' }
+    if (!$plan.name -or !$plan.steps -or $plan.steps.Count -gt 400) { throw 'A vision plan needs a name and 1 to 400 steps.' }
     $zone = if ($Realm -eq 'Order') { 'Nordland' } else { 'Norsca' }
     foreach ($step in $plan.steps) {
-        if (([bool]$step.text -eq [bool]$step.template) -or $step.action -cnotin 'observe','click','rightClick','key','partyCommand') {
+        if (([bool]$step.text -eq [bool]$step.template) -or $step.action -cnotin 'observe','click','rightClick','key','partyCommand','gmCommand') {
             throw 'Each vision step needs one target (text or template) and a supported action.'
         }
         if ($step.action -ceq 'partyCommand' -and ($step.verb -cnotin 'invite','follow','assist' -or
             $step.character -cnotmatch '\A[A-Za-z]{3,24}\z')) { throw 'Invalid party command.' }
+        if ($step.action -ceq 'gmCommand' -and $step.command -cnotmatch '\A\.[a-z]{2,24}( [a-z0-9]{1,12}){0,8}\z') {
+            throw 'A GM command is a dot, a lowercase command word and up to eight lowercase or numeric arguments.'
+        }
         if ($step.template) {
             if (!$step.region) { throw 'Template matching requires a region.' }
             $step.template = (Get-Item -LiteralPath (Join-Path (Split-Path -Parent (Resolve-Path -LiteralPath $Path)) $step.template)).FullName

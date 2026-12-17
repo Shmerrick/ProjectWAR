@@ -263,7 +263,14 @@ namespace WorldServer
                 @"Local\ProjectWAR.WorldReady." + System.Diagnostics.Process.GetCurrentProcess().Id))
             {
                 if (Environment.UserInteractive)
+                {
                     ConsoleMgr.Start();
+                    if (ConsoleMgr.ExitRequested)
+                    {
+                        Shutdown("console exit command");
+                        Environment.Exit(0);
+                    }
+                }
                 else
                 {
                     Log.Info("Program", "Running in non-interactive mode");
