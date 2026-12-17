@@ -16,11 +16,31 @@ namespace LosClientTester
         public double X, Y, Width, Height;
     }
 
-    /// <summary>One recognized frame. Word boxes are in the recognizer's pixels; Scale maps them back.</summary>
+    /// <summary>
+    /// One recognized frame. Word boxes are in the recognizer's own space: its image may be scaled down
+    /// (Scale maps back) and, when it judges the text tilted, straightened by TextAngle degrees about the
+    /// image center. <see cref="ToScreen"/> undoes both.
+    /// </summary>
     public sealed class OcrFrame
     {
         public int Width, Height;
         public double ScaleX, ScaleY;
+        public double TextAngle, RecognizerWidth, RecognizerHeight;
+
+        /// <summary>A point in recognizer space to frame pixels.</summary>
+        public Point ToScreen(double x, double y)
+        {
+            if (TextAngle != 0)
+            {
+                // Rotating back by TextAngle recovers where the text really is. A frame read at -12 degrees
+                // (slanted banners on the character screen) put DONE 120 pixels off without this.
+                double a = TextAngle * Math.PI / 180, cx = RecognizerWidth / 2, cy = RecognizerHeight / 2;
+                double dx = x - cx, dy = y - cy;
+                x = cx + dx * Math.Cos(a) - dy * Math.Sin(a);
+                y = cy + dx * Math.Sin(a) + dy * Math.Cos(a);
+            }
+            return new Point((int)(x * ScaleX), (int)(y * ScaleY));
+        }
         public List<List<OcrWord>> Lines = new List<List<OcrWord>>();
     }
 
@@ -96,11 +116,15 @@ namespace LosClientTester
                     try
                     {
                         object result = Await(_recognize.Invoke(_engine, new object[] { software }), _resultType);
+                        double recognizerWidth = Convert.ToDouble(Get(software, "PixelWidth"));
+                        double recognizerHeight = Convert.ToDouble(Get(software, "PixelHeight"));
+                        object angle = Get(result, "TextAngle"); // double?, null when the text is level
                         var frame = new OcrFrame
                         {
                             Width = (int)width, Height = (int)height,
-                            ScaleX = width / Convert.ToDouble(Get(software, "PixelWidth")),
-                            ScaleY = height / Convert.ToDouble(Get(software, "PixelHeight"))
+                            ScaleX = width / recognizerWidth, ScaleY = height / recognizerHeight,
+                            RecognizerWidth = recognizerWidth, RecognizerHeight = recognizerHeight,
+                            TextAngle = angle == null ? 0 : Convert.ToDouble(angle)
                         };
                         foreach (object line in (IEnumerable)Get(result, "Lines"))
                         {
@@ -149,8 +173,8 @@ namespace LosClientTester
                         if (!wanted.StartsWith(value, StringComparison.Ordinal)) break;
                         if (value != wanted) continue;
                         OcrWord first = words[i], last = words[j];
-                        int x = (int)((first.X + last.X + last.Width) * frame.ScaleX / 2);
-                        int y = (int)((first.Y + first.Height / 2) * frame.ScaleY);
+                        var center = frame.ToScreen((first.X + last.X + last.Width) / 2, first.Y + first.Height / 2);
+                        int x = center.X, y = center.Y;
                         if (region == null || (x >= region[0] * frame.Width && x < region[2] * frame.Width &&
                                                y >= region[1] * frame.Height && y < region[3] * frame.Height))
                             found.Add(new Point(x, y));
