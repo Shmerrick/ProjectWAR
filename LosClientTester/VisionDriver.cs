@@ -130,6 +130,7 @@ namespace LosClientTester
                 string frameName = $"step-{i + 1:D3}.png";
                 DateTime deadline = DateTime.UtcNow.AddSeconds(_stepTimeoutSeconds);
                 Stopwatch stable = null;
+                Point? lastHit = null;
                 Bitmap bitmap = null;
                 List<Point> hits = null;
                 try
@@ -159,6 +160,15 @@ namespace LosClientTester
                         var frame = _ocr.Read(bitmap);
                         hits = WindowsOcr.Find(frame, step.Text, step.Region);
                         bool matched = hits.Count == 1 || (step.Action == StepAction.Observe && hits.Count > 0);
+                        // A click waits until its target holds still across two frames: screens slide
+                        // in, and a button read mid-animation is clicked where it was, not where it ends.
+                        if (step.Action == StepAction.Click && matched)
+                        {
+                            bool still = lastHit.HasValue && Math.Abs(lastHit.Value.X - hits[0].X) <= 3 && Math.Abs(lastHit.Value.Y - hits[0].Y) <= 3;
+                            lastHit = hits[0];
+                            if (!still) matched = false;
+                        }
+                        else if (!matched) lastHit = null;
                         if (matched && (step.Guard == null || WindowsOcr.Find(frame, step.Guard, null).Count > 0) &&
                             (step.Absent == null || WindowsOcr.Find(frame, step.Absent, null).Count == 0))
                         {
