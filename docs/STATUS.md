@@ -181,6 +181,14 @@ three documented differences, and creature positions captured from the live serv
 Mount Gunbad (7,834) are supported as well by the generated floors as by the prebuilt ones. See
 [the comparison](los/README.md#comparison-with-the-prebuilt-files).
 
+The generated set is published as the `los-data-v1` release and installs from
+`deps/los-generated/`; without it the build still uses the prebuilt files. Scored against 2,557 of
+the client's own line-of-sight reports from the captures, the generated set agrees on 97.8% and
+the prebuilt set on 96.9%; of the 31 reports where they differ, the client sides with the
+generated set on 28. `Test-LosRelease.ps1` checks the installed data. Not yet checked in the
+client; see the [playtest checklist](PLAYTEST_CHECKLIST.md#december-additions) and
+[deployment](los/README.md#deployment).
+
 Native LOS generation is implemented in `LosBuilder`. All four structural parity gaps vs. the shipped `bin/Release/los/*.bin` files are resolved for zone 280:
 
 - Region offsets: match (figleaf.db cell size is 8192 units, shift is `<< 13`)

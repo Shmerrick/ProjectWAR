@@ -38,15 +38,21 @@ Install these first:
 
 ## Setup steps (follow in order)
 
-### 1. Download zone data
+### 1. Download zone and line-of-sight data
 
 Zone files are too large for git and must be downloaded separately.
 
 1. Download `zones.zip` from:
    - https://github.com/Shmerrick/ProjectWAR/releases/tag/zones-data-v1
 2. Extract to `deps/zones/`
+3. Download `los.zip` from:
+   - https://github.com/Shmerrick/ProjectWAR/releases/tag/los-data-v1
+4. Extract to `deps/los-generated/`
 
-Checkpoint: you should see folders like `deps/zones/zone001/`.
+Checkpoint: you should see folders like `deps/zones/zone001/` and files like
+`deps/los-generated/1.bin`. Without `los.zip` the server falls back to the older prebuilt
+line-of-sight files committed in `deps/los/`, which the client disagrees with more often; see
+[Deployment](docs/los/README.md#deployment).
 
 ### Optional: Generate LOS Data Natively
 
@@ -63,9 +69,8 @@ and [LOS comparison scope](docs/los/occ-re-notes.md) before extending the genera
 The evidence note links the consumer code and distinguishes Figleaf metadata from
 separate terrain/mesh inputs and creature packet fields.
 
-By default, `WorldServer` still uses prebuilt LOS binaries from `deps/los/`.
-
-If you want the repo to generate `los/*.bin` natively from an extracted WAR client:
+The `los-data-v1` release is this generator's output for all 223 zones, so most setups
+download it in step 1 instead. To generate `los/*.bin` yourself from an extracted WAR client:
 
 1. Make sure your extracted client root contains:
    - `assetdb/figleaf.db`
@@ -80,8 +85,8 @@ If you want the repo to generate `los/*.bin` natively from an extracted WAR clie
 
 This will:
 - build `LosBuilder`
-- regenerate `bin/Release/los/` from the extracted client data
-- skip copying `deps/los`
+- copy `deps/los` and `deps/los-generated` into `bin/Release/los/` as usual, then overwrite
+  the zones it generates from the extracted client data
 
 Generation reports actual coverage and fails if any requested zone cannot be generated. Missing source data is not filled from prebuilt water. The build integration explicitly overwrites generated files; direct CLI replacement requires `--overwrite`. Review isolated output before deploying a partial set.
 

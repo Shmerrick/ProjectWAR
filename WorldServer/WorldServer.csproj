@@ -875,13 +875,17 @@ if not exist $(TargetDir)\TempFilesDirectory mkdir $(TargetDir)\TempFilesDirecto
       <DepsZonesFiles Include="$(ProjectDir)..\deps\zones\**\*.*" />
       <!-- Generation overwrites the zones it builds and keeps the rest: zone-limited runs and the
            26 header-only placeholders (zones with no client source) would otherwise be deleted. -->
-      <DepsLosFiles Include="$(ProjectDir)..\deps\los\**\*.*" />
+      <!-- The los-data release (generated from the client, docs/los/README.md#deployment) replaces
+           the prebuilt files zone for zone when it is extracted to deps/los-generated. -->
+      <DepsLosGeneratedFiles Include="$(ProjectDir)..\deps\los-generated\*.bin" />
+      <DepsLosFiles Include="$(ProjectDir)..\deps\los\**\*.*" Exclude="@(DepsLosGeneratedFiles-&gt;'$(ProjectDir)..\deps\los\%(Filename)%(Extension)')" />
     </ItemGroup>
     <MakeDir Directories="$(TargetDir)Configs" />
     <MakeDir Directories="$(TargetDir)zones" />
     <Copy SourceFiles="@(LocalDevelopmentConfigs)" DestinationFiles="@(LocalDevelopmentConfigs-&gt;'$(TargetDir)Configs\%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(DepsZonesFiles)" DestinationFolder="$(TargetDir)zones\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(DepsLosFiles)" DestinationFolder="$(TargetDir)los\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(DepsLosGeneratedFiles)" DestinationFolder="$(TargetDir)los" SkipUnchangedFiles="true" />
     <Error Condition="('$(ProjectWarGenerateLos)' == '1' Or '$(ProjectWarGenerateLos)' == 'true' Or '$(ProjectWarGenerateLos)' == 'True') And '$(ProjectWarLosInputRoot)' == ''" Text="Native LOS generation requires ProjectWarLosInputRoot or PROJECTWAR_EXTRACTED_ROOT." />
     <Error Condition="('$(ProjectWarGenerateLos)' == '1' Or '$(ProjectWarGenerateLos)' == 'true' Or '$(ProjectWarGenerateLos)' == 'True') And !Exists('$(ProjectWarLosInputRoot)')" Text="Native LOS generation input root does not exist: $(ProjectWarLosInputRoot)" />
     <MSBuild Projects="$(ProjectDir)..\LosBuilder\LosBuilder.csproj" Targets="Build" Properties="Configuration=$(Configuration);Platform=$(Platform)" Condition="'$(ProjectWarGenerateLos)' == '1' Or '$(ProjectWarGenerateLos)' == 'true' Or '$(ProjectWarGenerateLos)' == 'True'" />

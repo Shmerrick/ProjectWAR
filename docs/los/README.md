@@ -127,21 +127,69 @@ whether collision lies within 40 units below it:
 
 All 223 generated files pass `verify_native_los.py --validate-all`, including zone 160, whose
 prebuilt file stores solid fixture 16 as two runs. Generation is byte-for-byte repeatable.
+
+The other chunks were compared too. Terrain heights and the holemap are identical in all 223
+zones. Water matches within one unit in the 129 zones that have it; in the other 94 the prebuilt
+file carries an empty water chunk and the generated one none, which loads the same. The region
+chunk matches in 221 zones. In the other two the prebuilt file is wrong and the generated one
+matches `zone_infos`: zone 198 (Sigmar's Hammer) gives region 198 instead of 7, and zone 199
+(Tomb Kings North Scenery) carries zone 198's offsets instead of (196608, 1425408).
+
+**Open-world floors.** The same floor test over every capture that could be placed (143,264
+creature positions) picks out creatures standing more than 40 units above the terrain, which must
+stand on an object. Both sets have an object under 12,218 of them. 119 stand on collision only the
+generated files have, 115 of them on heading-range rocks, cliffs and ledges (`tk_z_rock03`,
+`de_sh_rock03`, `de_id_cliff`, ...). 4 stand on collision only the prebuilt files have, each on a
+single prop or tree. 3,405 have nothing under them in either set, which is unexplained.
+
+**The client's own line-of-sight verdicts.** While a target is selected the client sends
+`F_PLAYER_INFO` (0x18) about once a second, and its fifth payload byte is the client's verdict from
+its own geometry: 96 in sight, 32 out of sight (`CombatHandlers.F_PLAYER_INFO`). The captures hold
+224,355 of them, beside the player's `F_PLAYER_STATE2` (0x62) position and the target's
+`F_OBJECT_STATE` (0x09) position, both zone-local. `score_los_client_verdicts.py` turns each report
+into the server's own `LOSHit` query (both ends +72, terrain and normal test on) through
+`WarZone64.dll`. Positions go stale as both sides move, so it scores only reports whose two
+positions arrived within 50 frames of the report:
+
+| Reports | Generated agrees | Prebuilt agrees | Sets disagree | Client sides with generated | with prebuilt |
+|---:|---:|---:|---:|---:|---:|
+| 2,557 | 2,502 (97.8%) | 2,477 (96.9%) | 31 | 28 | 3 |
+
+The direction holds at every limit tried: 5 of 6 at 10 frames, 53 of 65 at 100, and 206 of 325
+with no limit at all, where stale positions make both sets miss about one report in five. In
+two of the 28, our database spawns a creature exactly where the captured target stood, and the
+prebuilt files block the line with a mis-turned object: `he_siege_chariot01` in Avelorn and
+`he_el_tree01_var01` in Ellyrion. [The playtest checklist](../PLAYTEST_CHECKLIST.md#december-additions)
+uses both spots.
 Results, scripts and hashes are kept under
 `%LOCALAPPDATA%/ProjectWAR/Evidence/2026-12-16-los-generation/`.
 
 ## Deployment
 
-`deps/los` is still the prebuilt set, and a default build copies it to `bin/<Configuration>/los`.
-To run the server on generated data, build WorldServer with `PROJECTWAR_GENERATE_LOS=1` and
-`PROJECTWAR_EXTRACTED_ROOT` pointing at the extracted client. This copies the prebuilt set
-first and then overwrites the zones it generates, so the 26 placeholders and a run limited by
-`PROJECTWAR_LOS_ZONE` keep the rest. Before December 16 this path deleted the folder first.
-A later default build copies the prebuilt files back. Replacing the committed set is a
-separate decision: it adds about 1.9 GB to the repository history.
+The generated set is published as the `los-data-v1` release: `los.zip`, 739 MB, holding the 223
+zone files, `SHA256SUMS` and a README. It was produced by `LosBuilder` at c9630394 from the
+1.4.8 client extraction, and regenerating zones 1, 160, 198 and 203 at that commit gives the same
+hashes. It is a download rather than a commit because the set would add about 1.9 GB to the
+repository history every time it changes.
 
-`Test-GeneratedLos.ps1` generates zones 60 and 160–169 and verifies them natively in the
-Full suite.
+Extract it to `deps/los-generated/` (gitignored). The WorldServer build copies `deps/los` to
+`bin/<Configuration>/los`, minus every zone the release replaces, and then the release files.
+The 26 header-only placeholders that have no client source therefore still come from
+`deps/los`. Without the release the build uses the prebuilt set alone, as before.
+
+`PROJECTWAR_GENERATE_LOS=1` with `PROJECTWAR_EXTRACTED_ROOT` still regenerates on build. It runs
+after both copies and overwrites the zones it generates, so a run limited by
+`PROJECTWAR_LOS_ZONE` keeps the rest.
+
+`Test-LosRelease.ps1` checks the result in the Full suite. When `deps/los-generated/SHA256SUMS`
+exists, every file it lists must be in `bin/Release/los` byte for byte. It then scores
+`bin/Release/los` against the client's verdicts above and requires 97.5% with the release
+installed, or 96.5% without it; `-CompareRoot deps/los` adds the head-to-head count.
+`Test-GeneratedLos.ps1` generates zones 60 and 160–169 and verifies them natively.
+
+To publish a new version, regenerate every zone, rerun both tests, and release it under a new
+tag such as `los-data-v2` rather than replacing `los.zip` in place, so that a checkout keeps
+matching the data it was tested with. Then update the tag in the root README.
 
 ## Runtime DLL (December 16, 2026)
 

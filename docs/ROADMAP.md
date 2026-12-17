@@ -57,8 +57,10 @@ LOS generation in `LosBuilder` matches the shipped files for zone 280 only. A fu
   `Test-NativeLos.ps1` run in the Full suite. See [the LOS guide](los/README.md#runtime-dll-december-16-2026).
   Deploying generated LOS data was not part of M3. On December 16 the generator was fixed
   to place and select collision as the prebuilt files do (BUG-004, BUG-006), and all 223 zones
-  now generate. Whether to replace the committed `deps/los` set (about 1.9 GB) is the
-  remaining choice; see [deployment](los/README.md#deployment).
+  now generate. The generated set ships as the `los-data-v1` release download rather than a
+  commit to `deps/los`, and scores closer than the prebuilt set to the client's own
+  line-of-sight reports; the in-game check is in the [playtest checklist](PLAYTEST_CHECKLIST.md#december-additions).
+  See [deployment](los/README.md#deployment).
 
 ### M4. Known open blockers
 
