@@ -141,7 +141,11 @@ namespace LosClientTester
         {
             var p = Process.Start(new ProcessStartInfo(Path.Combine(Release, name + ".exe"))
             {
-                WorkingDirectory = Release, UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true
+                WorkingDirectory = Release, UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
+                // Game listeners bind 127.0.0.1 instead of every interface (FrameWork TCPManager.InitSocket).
+                // Only a network-facing listener makes Windows Firewall ask, and each run's work folder is
+                // a new path it would ask about again, so loopback-only keeps every run prompt-free.
+                EnvironmentVariables = { ["PROJECTWAR_LOOPBACK_ONLY"] = "1" }
             });
             _services[name] = p;
             _log($"{name} started (PID {p.Id})");

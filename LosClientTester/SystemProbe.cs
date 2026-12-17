@@ -19,6 +19,7 @@ namespace LosClientTester
         public int RemotePort;
         public bool Listening;
         public bool RemoteIsLoopback;
+        public bool LocalIsLoopback;
         public string State;
     }
 
@@ -84,6 +85,7 @@ namespace LosClientTester
                         if (family == AF_INET)
                         {
                             state = Marshal.ReadInt32(row, 0);
+                            e.LocalIsLoopback = ((uint)Marshal.ReadInt32(row, 4) & 0xFF) == 127;
                             e.LocalPort = Port(Marshal.ReadInt32(row, 8));
                             uint remote = (uint)Marshal.ReadInt32(row, 12);
                             e.RemotePort = Port(Marshal.ReadInt32(row, 16));
@@ -92,6 +94,9 @@ namespace LosClientTester
                         }
                         else
                         {
+                            var local = new byte[16];
+                            Marshal.Copy(row, local, 0, 16);
+                            e.LocalIsLoopback = IsIpv6Loopback(local);
                             e.LocalPort = Port(Marshal.ReadInt32(row, 20));
                             var remote = new byte[16];
                             Marshal.Copy(row + 24, remote, 0, 16);

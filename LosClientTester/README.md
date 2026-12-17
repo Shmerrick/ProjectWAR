@@ -54,6 +54,11 @@ of them listens on, or connects over loopback to, a port outside the block (8000
 server you already run), it closes the client and fails the run. Change `PortBase` if something of yours
 uses the block.
 
+The services start with `PROJECTWAR_LOOPBACK_ONLY=1`, so the game listeners bind 127.0.0.1, as the RPC
+listeners already did. Windows Firewall only asks about programs that listen on the network. Each run's
+server copy lives at a new path, so without this every run would stop at a permission prompt. No firewall
+rule is needed. The watchdog also fails the run if any test process listens on anything but loopback.
+
 ## Using it
 
 - **Start test** takes the desktop for 10–15 minutes. Leave the mouse and keyboard alone.

@@ -12,7 +12,8 @@ namespace LosClientTester
     /// from the work folder or the test client folder may listen only on a block port, and may hold
     /// a loopback connection only when one of its two ends is a block port (the accepted side of a
     /// block listener sees the caller's ephemeral port as its remote end). Anything else (8000, the
-    /// standard 8048, a server the user already runs) closes the client and fails the run.
+    /// standard 8048, a server the user already runs) closes the client and fails the run, and so does
+    /// listening on anything but loopback, which would stop an unattended run at a firewall prompt.
     /// </summary>
     public sealed class PortBlock
     {
@@ -82,14 +83,20 @@ namespace LosClientTester
                     foreach (var e in SystemProbe.TcpTable())
                     {
                         int port = 0;
-                        if (e.Listening) { if (!_allowed.Contains(e.LocalPort)) port = e.LocalPort; }
+                        string why = "outside the test block";
+                        if (e.Listening)
+                        {
+                            if (!_allowed.Contains(e.LocalPort)) port = e.LocalPort;
+                            // Listening beyond loopback is what makes Windows Firewall ask for permission.
+                            else if (!e.LocalIsLoopback) { port = e.LocalPort; why = "on a network address, not loopback only (Windows Firewall would prompt)"; }
+                        }
                         else if (e.RemoteIsLoopback && e.RemotePort != 0 && !_allowed.Contains(e.LocalPort) && !_allowed.Contains(e.RemotePort))
                             port = e.RemotePort;
                         if (port == 0) continue;
                         string path;
                         if (!names.TryGetValue(e.Pid, out path)) names[e.Pid] = path = SystemProbe.ProcessPath(e.Pid);
                         if (!_roots.Any(r => SystemProbe.IsUnder(path, r))) continue;
-                        Violation = $"{Path.GetFileName(path)} (PID {e.Pid}) used port {port} ({e.State}), outside the test block.";
+                        Violation = $"{Path.GetFileName(path)} (PID {e.Pid}) used port {port} ({e.State}), {why}.";
                         foreach (var war in Process.GetProcessesByName("WAR"))
                             using (war) if (_roots.Any(r => SystemProbe.IsUnder(SystemProbe.ProcessPath(war.Id), r))) SystemProbe.TryKill(war);
                         return;
