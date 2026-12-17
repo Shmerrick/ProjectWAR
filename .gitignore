@@ -257,3 +257,6 @@ docs/data-matrix/crosswalk/
 # Python bytecode from tools/validation checks
 __pycache__/
 *.pyc
+
+# Generated LOS data from the los-data release (see docs/los/README.md#deployment)
+deps/los-generated/
