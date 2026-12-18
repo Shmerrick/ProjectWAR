@@ -126,6 +126,7 @@
   <ItemGroup>
     <Compile Include="Config\aConfigAttributes.cs" />
     <Compile Include="Config\ConfigMgr.cs" />
+    <Compile Include="Console\BaseConsoleCommands.cs" />
     <Compile Include="Console\ConsoleHandlerAttribute.cs" />
     <Compile Include="Console\ConsoleMgr.cs" />
     <Compile Include="Console\IConsoleHandler.cs" />

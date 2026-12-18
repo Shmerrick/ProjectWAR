@@ -25,6 +25,7 @@ if (Test-Path -LiteralPath $log) { throw 'Use a new report directory for each vi
 Write-Host "Local vision report at $log"
 $frameIndex = 0
 $bitmap = $null
+$lastFocus = $null
 $keys = @{Tab=9; Space=32; Escape=27; Enter=13}
 try {
     for ($i = 0; $i -lt $route.steps.Count; $i++) {
@@ -40,8 +41,15 @@ try {
             if ($live) {
                 try { $bitmap = [PlaytestWindow]::CaptureVisible($Game) }
                 catch {
-                    if ($_.Exception.GetBaseException().Message -ne 'WAR must be the foreground window.' -or
-                        $Game.HasExited -or [DateTime]::UtcNow -ge $deadline) { throw }
+                    $focusError = $_.Exception
+                    while ($focusError.InnerException -and $focusError.Message -ne 'WAR must be the foreground window.') { $focusError = $focusError.InnerException }
+                    if ($focusError.Message -ne 'WAR must be the foreground window.' -or $Game.HasExited) { throw }
+                    if ([DateTime]::UtcNow -ge $deadline) { throw "WAR lost the foreground and did not get it back. $($focusError.InnerException.Message)" }
+                    # Take it back rather than wait: an unattended run owns the desktop until it ends.
+                    if (!$lastFocus -or $lastFocus.ElapsedMilliseconds -ge 2000) {
+                        $lastFocus = [Diagnostics.Stopwatch]::StartNew()
+                        [void](New-Object -ComObject WScript.Shell).AppActivate($Game.Id)
+                    }
                     $stable = $null
                     Start-Sleep -Milliseconds 350
                     continue
@@ -91,6 +99,7 @@ try {
             if ($CheckRun) { & $CheckRun }
             switch ($step.action) {
                 'partyCommand' { [PlaytestWindow]::PartyCommand($Game,$step.verb,$step.character) }
+                'gmCommand' { [PlaytestWindow]::GmCommand($Game,$step.command) }
                 'click' { [PlaytestWindow]::Click($Game,$x,$y,$size,$false) }
                 'rightClick' { [PlaytestWindow]::Click($Game,$x,$y,$size,$true) }
                 'key' {
@@ -100,7 +109,7 @@ try {
             }
         }
         [ordered]@{time=[DateTimeOffset]::Now.ToString('o');step=$i+1;target=$target;difference=$difference;action=$step.action;
-            key=$step.key;verb=$step.verb;character=$step.character;x=$x;y=$y;mode=$PSCmdlet.ParameterSetName;frame=$path} | ConvertTo-Json -Compress | Add-Content $log -Encoding UTF8
+            key=$step.key;verb=$step.verb;character=$step.character;command=$step.command;x=$x;y=$y;mode=$PSCmdlet.ParameterSetName;frame=$path} | ConvertTo-Json -Compress | Add-Content $log -Encoding UTF8
         if ($live) { Start-Sleep -Milliseconds 300 }
     }
     [ordered]@{event='completed';plan=$route.name;steps=$route.steps.Count;mode=$PSCmdlet.ParameterSetName} |

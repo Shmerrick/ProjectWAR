@@ -114,6 +114,7 @@ namespace WorldServer.Managers.Commands
             new GmCommandHandler("logpackets", LogPackets, null, EGmLevel.Developer, 0, "Toggles logging outgoing packet volume."),
             new GmCommandHandler("readpackets", ReadPackets, null, EGmLevel.Developer, 0, "Displays the volume of outgoing packets over the defined period."),
             new GmCommandHandler("los", StartStopLosMonitor, null, EGmLevel.GM, 0, "Starts/Stops line of sight monitoring for selected target."),
+            new GmCommandHandler("losaudit", ToggleLosAudit, null, EGmLevel.GM, 0, "Toggles logging your client's line-of-sight reports beside the server's verdict (logs/LOS_AUDIT)."),
             new GmCommandHandler("population", GetServerPopulation, null, EGmLevel.GM, 0, "Finds all players in the game."),
             new GmCommandHandler("eligibility", GetRewardEligibility, null, EGmLevel.GM, 0, "Reports on players eligibility"),
             new GmCommandHandler("contribution", GetPlayerContribution, null, EGmLevel.GM, 0, "Gets the contribution of the player."),

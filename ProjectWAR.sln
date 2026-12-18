@@ -49,12 +49,18 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClientDataMatrix", "ClientD
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LosBuilder", "LosBuilder\LosBuilder.csproj", "{9AA4C8FA-9999-4FD0-BFF0-BE2A52955D61}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LosClientTester", "LosClientTester\LosClientTester.csproj", "{AE0A79D3-DE0B-4AA7-917B-F8FF66A35CF9}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
 		Release|x64 = Release|x64
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{AE0A79D3-DE0B-4AA7-917B-F8FF66A35CF9}.Debug|x64.ActiveCfg = Debug|x64
+		{AE0A79D3-DE0B-4AA7-917B-F8FF66A35CF9}.Debug|x64.Build.0 = Debug|x64
+		{AE0A79D3-DE0B-4AA7-917B-F8FF66A35CF9}.Release|x64.ActiveCfg = Release|x64
+		{AE0A79D3-DE0B-4AA7-917B-F8FF66A35CF9}.Release|x64.Build.0 = Release|x64
 		{8BC085CD-429B-41D1-BB47-9621FD32EC23}.Debug|x64.ActiveCfg = Debug|x64
 		{8BC085CD-429B-41D1-BB47-9621FD32EC23}.Debug|x64.Build.0 = Debug|x64
 		{8BC085CD-429B-41D1-BB47-9621FD32EC23}.Release|x64.ActiveCfg = Release|x64

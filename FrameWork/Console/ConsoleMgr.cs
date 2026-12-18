@@ -49,7 +49,11 @@ namespace FrameWork
                     break;
                 }
 
-                    
+                // A .NET Framework parent whose console is UTF-8 writes a byte-order mark into redirected
+                // input as soon as the process starts. Decoded with this console's code page it is not
+                // U+FEFF but e.g. "\u2229\u2557\u2510", and ".exit" would not be recognised behind it.
+                line = StripByteOrderMark(line);
+
                 if (line.StartsWith("."))
                 {
                     line = line.Substring(1);
@@ -60,8 +64,23 @@ namespace FrameWork
             }
         }
 
+        private static string StripByteOrderMark(string line)
+        {
+            line = line.TrimStart('\uFEFF');
+            string decodedMark;
+            try { decodedMark = Console.InputEncoding.GetString(new byte[] { 0xEF, 0xBB, 0xBF }); }
+            catch (System.IO.IOException) { return line; }
+            return decodedMark.Length > 0 && line.StartsWith(decodedMark, StringComparison.Ordinal)
+                ? line.Substring(decodedMark.Length)
+                : line;
+        }
+
         public static void CleanLine(int size)
         {
+            // Only an interactive console has a cursor to move: with redirected input or no console
+            // buffer (a service started without a window) this would throw and end the process.
+            if (Console.IsInputRedirected || Console.IsOutputRedirected)
+                return;
             string clear = new string(' ',size);
             Console.CursorLeft = 0;
             Console.CursorTop -= 1;
@@ -69,8 +88,16 @@ namespace FrameWork
             Console.CursorLeft = 0;
         }
 
+        /// <summary>
+        /// True once the <c>exit</c> command ended the console loop, as opposed to input simply ending.
+        /// The services' Main methods check it and exit the process: their network and world threads
+        /// are foreground threads, so returning from Main alone leaves the server running.
+        /// </summary>
+        public static bool ExitRequested { get; private set; }
+
         public static void Stop()
         {
+            ExitRequested = true;
             Instance._IsRunning = false;
         }
 

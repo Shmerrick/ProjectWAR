@@ -159,8 +159,11 @@ The direction holds at every limit tried: 5 of 6 at 10 frames, 53 of 65 at 100, 
 with no limit at all, where stale positions make both sets miss about one report in five. In
 two of the 28, our database spawns a creature exactly where the captured target stood, and the
 prebuilt files block the line with a mis-turned object: `he_siege_chariot01` in Avelorn and
-`he_el_tree01_var01` in Ellyrion. [The playtest checklist](../PLAYTEST_CHECKLIST.md#december-additions)
-uses both spots.
+`he_el_tree01_var01` in Ellyrion. Both spots are in
+`tools/playtest/plans/los-audit-spots.json`, which [`LosClientTester`](../../LosClientTester/README.md)
+visits in the live client. There the client's own verdicts arrive with exact positions
+(`.losaudit`, logged by `WorldServer/Managers/LosAudit.cs` to `logs/LOS_AUDIT_*.log`), so they are not
+subject to the stale-position limit above.
 Results, scripts and hashes are kept under
 `%LOCALAPPDATA%/ProjectWAR/Evidence/2026-12-16-los-generation/`.
 

@@ -7565,6 +7565,9 @@ namespace WorldServer.World.Objects
         /// <summary> Set when the player has sent a PLAYER_STATE2 packet. </summary>
         public long LastStateRecvTime { get; set; }
 
+        /// <summary> Set by <c>.losaudit</c>: log this player's client LOS reports beside the server's verdict (LosAudit). </summary>
+        public bool LosAuditEnabled { get; set; }
+
         public byte SendCounter = 0;
 
         public override void SendState(Player plr = null)

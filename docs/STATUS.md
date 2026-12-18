@@ -155,6 +155,7 @@ All of the following produce binaries under `bin/Debug/` and `bin/Release/`:
 | ServerLauncher | `ServerLauncher.exe` — WinForms server control panel |
 | LosBuilder | `LosBuilder.exe` — LOS generation and inspection tool |
 | ClientDataMatrix | `ClientDataMatrix.exe` — WAR client data analysis tool (GUI + CLI) |
+| LosClientTester | `LosClientTester.exe` — unattended in-client LOS test on its own ports and database ([README](../LosClientTester/README.md)) |
 
 The C++ runtime extension `WarZone64.dll` ships prebuilt in `WorldServer/`.
 
