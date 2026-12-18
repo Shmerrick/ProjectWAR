@@ -67,12 +67,29 @@ rule is needed. The watchdog also fails the run if any test process listens on a
 - **Open report** opens `%LOCALAPPDATA%\ProjectWAR\LosClientAudits\<id>`. That folder holds:
   - `tester.log`;
   - `summary.txt` and `summary.json`;
-  - `vision.jsonl`, one line per step, plus frames for key steps and the failing one;
+  - `vision.jsonl`, one line per step, with its click point and attempt number;
+  - frames for key steps, and `recent-step*.png`, the last 8 frames, saved whenever a run fails or is
+    stopped;
   - `server-logs\`;
   - `port-violation.txt`, if the watchdog fired.
 
+### How the client is driven
+
+- The game window is centred in the work area before every capture, because the client moves its own
+  window when it changes screens.
+- A click waits until its target is in the same place on two frames in a row, because screens slide in.
+- Word positions are rotated back by the angle Windows OCR reports. It straightens text it judges
+  tilted, and the character screen reads −8° to −12°.
+- A click is checked. If the next step's screen has not appeared ten seconds later, the click is
+  repeated, up to three times. A refused DONE goes back to Random Name and rolls a new name.
+- A wait longer than 15 seconds writes the text it can see on screen to the log.
+
 For Task Scheduler there are two headless modes. `LosClientTester.exe --run` runs the full test with the
 saved settings, and `--check-stack` runs the stack check. Both exit 0 on a pass and 1 on a failure.
+While a headless run is going, its log is written live to `%LOCALAPPDATA%\ProjectWAR\LosClientTester\last-run.log`.
+
+Status and history are in [the December 17 handoff](../docs/handoffs/2026-12-17-los-client-tester.md).
+No full client run has passed yet.
 
 Settings are kept in `%LOCALAPPDATA%\ProjectWAR\LosClientTester\settings.xml`.
 
