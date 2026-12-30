@@ -143,7 +143,8 @@ Art and asset work belongs to WAR-RE-Toolkit. Check there first:
 | Need | Existing tool |
 |---|---|
 | World/character textures (Mythic's proprietary container) | `apps/diffuse2png`, `apps/diffuse2png2` |
-| Meshes | `apps/mesh-viewer`, `apps/geom2fbx`, `apps/geom2obj` |
+| Meshes | `apps/mesh-viewer`, `apps/geom2obj` (`apps/geom2fbx` is an empty stub) |
+| Worn armour | `RE_FINDINGS/world/figure_parts.py` |
 | Animations | `apps/xac2ms`, `apps/xsm2anim` |
 | Figleaf import into `war_world` | `apps/figleafreader`; dumps in `data/database-tables/Figleaf` |
 | myp extraction / asset hashes | `apps/warmyptool`, `apps/assethashhunter` |
@@ -156,10 +157,10 @@ that file: the toolkit's decoders parse Mythic's proprietary texture container, 
 4.8, so there is no assembly to reference either way. Anything beyond interface icons should go to
 the toolkit rather than grow that file.
 
-**Worn-armour geometry is not available from any tool in either repo.**
-`RE_FINDINGS/world/figleaf_status.md` records Figleaf as "partially decoded and useful; not fully
-reverse-engineered", and the `FigureParts` table still carries `Unk1a`, `Unk1ba`, `Unk2a` and an
-integer `Geometry` index rather than a mesh name. Identify the asset; do not promise to draw it.
+**Worn-armour geometry can be resolved, but the exporter has not been run on real files.** The
+toolkit's `RE_FINDINGS/world/figure_parts_20261230.md` traces a figure-part name through race and
+gender to its `.geom` file and sub-mesh. `figure_parts.py` beside it exports a skinned `.glb`,
+without composed textures. `Geometry` in the `FigureParts` dump is a count, not a mesh index.
 
 ## Direction of authority
 
