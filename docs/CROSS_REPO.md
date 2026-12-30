@@ -159,8 +159,8 @@ the toolkit rather than grow that file.
 
 **Worn-armour geometry can be resolved, but the exporter has not been run on real files.** The
 toolkit's `RE_FINDINGS/world/figure_parts_20261230.md` traces a figure-part name through race and
-gender to its `.geom` file and sub-mesh. `figure_parts.py` beside it exports a skinned `.glb`,
-without composed textures. `Geometry` in the `FigureParts` dump is a count, not a mesh index.
+gender to its `.geom` file and sub-mesh. `figure_parts.py` beside it exports a skinned `.glb`.
+`figure_textures_20261230.md` adds the default body, head and hair, dyes and composed textures. `Geometry` in the `FigureParts` dump is a count, not a mesh index.
 
 ## Direction of authority
 
